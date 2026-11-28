@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Serpentina: la culebrita de papel</title>
+  <link rel="preload" href="/fonts/bagel-fat-one.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/permanent-marker.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="Tablero de juego"></canvas>
+
+  <!-- Marcador durante el juego: notas adhesivas -->
+  <div id="hud" class="hidden">
+    <div class="notes">
+      <div class="note note-yellow"><span class="note-lbl">puntos</span><b id="hudScore">0</b></div>
+      <div class="note note-pink"><span class="note-lbl">largo</span><b id="hudLen">5</b></div>
+      <div class="note note-blue"><span class="note-lbl">velocidad</span><b id="hudSpeed">1.0x</b></div>
+      <div class="hud-actions">
+        <button id="btnPause" class="chip" aria-label="Pausar (P o Esc)">⏸ <span id="pauseLeft">3</span></button>
+        <button id="btnMuteHud" class="chip" aria-label="Activar o silenciar sonido">🔊</button>
+        <span id="hudMode" class="chip chip-static hidden">📅 Reto</span>
+      </div>
+    </div>
+    <div id="powersHud" class="powers-hud" aria-live="polite">
+      <div class="pw pw-magnet hidden" data-k="magnet"><span>🧲 Imán</span><i></i></div>
+      <div class="pw pw-shield hidden" data-k="shield"><span>🛡️ Escudo listo</span></div>
+      <div class="pw pw-slow hidden" data-k="slow"><span>🐌 Lento</span><i></i></div>
+      <div class="pw pw-double hidden" data-k="double"><span>×2 Puntos</span><i></i></div>
+    </div>
+    <canvas id="minimap" width="170" height="170" aria-label="Mapa del mundo"></canvas>
+  </div>
+
+  <div id="countdown" class="hidden" aria-live="assertive"></div>
+  <div id="burst" class="hidden"><span id="burstText">¡PUM!</span></div>
+  <div id="toast" class="hidden" role="status"></div>
+
+  <div id="overlay">
+    <!-- Título recortado (inicio y registro) -->
+    <header id="brand">
+      <h1 class="cutout" aria-label="Serpentina">
+        <span>S</span><span>E</span><span>R</span><span>P</span><span>E</span><span>N</span><span>T</span><span>I</span><span>N</span><span>A</span>
+      </h1>
+      <p class="tagline">la culebrita de papel</p>
+    </header>
+
+    <!-- Registro -->
+    <section id="scrRegister" class="sheet hidden">
+      <h2 class="sheet-title">¿Cómo te llamas?</h2>
+      <form id="regForm" autocomplete="off">
+        <input id="regName" maxlength="16" placeholder="Tu nombre de jugador" required aria-describedby="regMsg">
+        <button type="submit" id="regBtn" class="btn btn-yellow">Entrar</button>
+      </form>
+      <p id="regMsg" class="note-line"></p>
+      <p class="small" id="regRegion"></p>
+    </section>
+
+    <!-- Inicio -->
+    <section id="scrHome" class="sheet hidden">
+      <div class="hello">
+        <p class="hello-name">Hola, <b id="homeName"></b></p>
+        <div class="hello-tags">
+          <span class="tag" id="homeRegion"></span>
+          <span class="tag tag-yellow">Tu récord <b id="homeBest">0</b></span>
+        </div>
+      </div>
+      <button id="btnPlay" class="btn btn-yellow btn-big">Jugar</button>
+      <button id="btnDaily" class="btn btn-blue btn-daily">
+        <span class="daily-title">📅 Reto del día</span>
+        <span class="daily-sub" id="dailySub">El mismo mapa para todos, 3 intentos al día</span>
+      </button>
+
+      <div class="tabs" role="tablist">
+        <button class="tab active" role="tab" data-tab="global" aria-selected="true">🌍 Mundo</button>
+        <button class="tab" role="tab" data-tab="regional" id="tabRegional" aria-selected="false">📍 Mi país</button>
+        <button class="tab" role="tab" data-tab="daily" aria-selected="false">📅 Hoy</button>
+      </div>
+      <ol id="lbList" class="board"><li class="empty">Cargando…</li></ol>
+
+      <div class="home-actions">
+        <button id="btnAch" class="btn btn-white btn-mid">🏅 Logros <span id="achCount">0/14</span></button>
+        <button id="btnSkins" class="btn btn-white btn-mid">🎨 Colores</button>
+      </div>
+
+      <div class="home-foot">
+        <details class="howto">
+          <summary>¿Cómo se juega?</summary>
+          <ul>
+            <li>Muévete con las flechas, WASD o deslizando el dedo.</li>
+            <li>Bolita roja: +10. Estrella dorada: +50 y creces 3.</li>
+            <li>Las cajas y tu propio cuerpo te eliminan.</li>
+            <li>Poderes: 🧲 imán atrae comida, 🛡️ escudo rompe una caja, 🐌 lento te frena un rato, ×2 duplica los puntos.</li>
+            <li>Si llegas a un borde, sales por el otro lado.</li>
+            <li>P o Esc pausa: 3 pausas por partida, de 60 s cada una.</li>
+          </ul>
+        </details>
+        <button id="btnMuteHome" class="chip" aria-label="Activar o silenciar sonido">🔊</button>
+      </div>
+    </section>
+
+    <!-- Logros -->
+    <section id="scrAch" class="sheet sheet-wide hidden">
+      <h2 class="sheet-title">Logros</h2>
+      <p class="small" id="achSummary"></p>
+      <ul class="ach-grid" id="achGrid"></ul>
+      <button class="btn btn-yellow btn-big btn-back">Volver al inicio</button>
+    </section>
+
+    <!-- Colores -->
+    <section id="scrSkins" class="sheet sheet-wide hidden">
+      <h2 class="sheet-title">Colores</h2>
+      <p class="small">Sube tu récord o gana logros para desbloquear más.</p>
+      <ul class="skin-grid" id="skinGrid"></ul>
+      <button class="btn btn-yellow btn-big btn-back">Volver al inicio</button>
+    </section>
+
+    <!-- Pausa -->
+    <section id="scrPause" class="sheet hidden">
+      <h2 class="sheet-title">Pausa</h2>
+      <div class="pause-timer" aria-hidden="true"><div id="pauseBar"></div></div>
+      <p class="note-line" id="pauseInfo"></p>
+      <button id="btnResume" class="btn btn-yellow btn-big">Seguir jugando</button>
+      <div class="row">
+        <button id="btnQuit" class="btn btn-white">Terminar partida</button>
+        <button id="btnPauseHome" class="btn btn-white">Ir al inicio</button>
+      </div>
+      <p class="small">El tablero se tapa en pausa para que nadie planee jugadas.</p>
+    </section>
+
+    <!-- Fin de partida -->
+    <section id="scrOver" class="sheet hidden">
+      <p id="overMode" class="mode-tag hidden">📅 Reto del día</p>
+      <div id="overStamp" class="stamp">¡Chocaste!</div>
+      <p class="big-score"><b id="overScore">0</b><span>puntos</span></p>
+
+      <div class="record">
+        <div class="record-bar"><div id="recordFill"></div></div>
+        <p class="small" id="recordText"></p>
+      </div>
+
+      <ul class="stats">
+        <li class="st st-pink"><span>largo</span><b id="stLen">0</b></li>
+        <li class="st st-yellow"><span>comidas</span><b id="stEat">0</b></li>
+        <li class="st st-gold"><span>estrellas</span><b id="stGold">0</b></li>
+        <li class="st st-blue"><span>tiempo</span><b id="stTime">0:00</b></li>
+        <li class="st st-green"><span>vel. máx</span><b id="stSpeed">1.0x</b></li>
+      </ul>
+
+      <div class="ach-new hidden" id="overAch"></div>
+      <div class="ranks" id="overRanks"></div>
+      <p id="overMsg" class="note-line"></p>
+
+      <div class="row">
+        <button id="btnAgain" class="btn btn-yellow btn-big">Jugar otra vez</button>
+        <button id="btnHome" class="btn btn-white btn-big">Inicio</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="/snake-core.js"></script>
+  <script src="/meta.js"></script>
+  <script src="/client.js"></script>
+</body>
+</html>

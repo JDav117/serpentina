@@ -1,0 +1,15 @@
+# Render: New → Blueprint → elige este repositorio.
+# Solo te pedirá pegar MONGODB_URI (la cadena de conexión de MongoDB Atlas).
+services:
+  - type: web
+    name: serpentina
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: TRUST_PROXY
+        value: "1"
+      - key: MONGODB_URI
+        sync: false

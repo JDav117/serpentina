@@ -1,0 +1,17 @@
+{
+  "name": "serpentina",
+  "version": "2.0.0",
+  "description": "Serpentina: la culebrita de papel. Juego online con ranking verificado por el servidor.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/test.js"
+  },
+  "dependencies": {
+    "mongodb": "^7.9.1"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "license": "MIT"
+}
