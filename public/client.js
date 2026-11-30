@@ -37,18 +37,26 @@
     NL: 'Países Bajos', RU: 'Rusia', MA: 'Marruecos', NG: 'Nigeria', ZA: 'Sudáfrica',
     JP: 'Japón', CN: 'China', IN: 'India', PH: 'Filipinas', AU: 'Australia',
   };
-  const REGION = (() => {
-    try {
-      const loc = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-      const m = loc.match(/[-_]([A-Za-z]{2})$/);
-      if (m) return m[1].toUpperCase();
-    } catch {}
+  // 1) la zona horaria (más confiable: el idioma del navegador suele decir "España"
+  //    aunque estés en Colombia), 2) el idioma, 3) "Mundo".
+  const DETECTED = (() => {
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
       if (TZ_CC[tz]) return TZ_CC[tz];
     } catch {}
+    try {
+      const loc = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+      const m = loc.match(/[-_]([A-Za-z]{2})$/);
+      if (m && CC_NAME[m[1].toUpperCase()]) return m[1].toUpperCase();
+    } catch {}
     return 'XX';
   })();
+  // El jugador puede elegir su país a mano (se guarda en este navegador)
+  let REGION = DETECTED;
+  try {
+    const o = localStorage.getItem('serpentina_region');
+    if (o && (o === 'XX' || CC_NAME[o])) REGION = o;
+  } catch {}
   const countryName = (cc) => CC_NAME[cc] || (cc === 'XX' ? 'el mundo' : cc);
   const regionLabel = (cc) => (cc === 'XX' ? '🌍 Mundo' : '📍 ' + countryName(cc));
   const fmtN = (n) => Number(n || 0).toLocaleString('es-CO');
@@ -58,7 +66,7 @@
   let me = null;
   try { me = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch { me = null; }
   const saveMe = () => { try { localStorage.setItem(STORE, JSON.stringify(me)); } catch {} };
-  if (me && !me.region) { me.region = REGION; saveMe(); }
+  if (me && me.region !== REGION) { me.region = REGION; saveMe(); }
   let muted = false;
   try { muted = localStorage.getItem('serpentina_mute') === '1'; } catch {}
 
@@ -144,7 +152,24 @@
       lbTab = t.dataset.tab; renderBoard();
     });
   }
-  $('tabRegional').textContent = REGION === 'XX' ? '📍 Mi país' : '📍 ' + countryName(REGION);
+  function updateRegionUI() {
+    $('tabRegional').textContent = REGION === 'XX' ? '📍 Mi país' : '📍 ' + countryName(REGION);
+    $('regionSel').value = REGION;
+  }
+  (function fillRegionSelect() {
+    const sel = $('regionSel');
+    const list = Object.entries(CC_NAME).sort((a, b) => a[1].localeCompare(b[1], 'es'));
+    for (const [cc, name] of list) { const o = document.createElement('option'); o.value = cc; o.textContent = name; sel.append(o); }
+    const o = document.createElement('option'); o.value = 'XX'; o.textContent = 'Otro país'; sel.append(o);
+    sel.addEventListener('change', () => {
+      REGION = sel.value;
+      try { localStorage.setItem('serpentina_region', REGION); } catch {}
+      if (me) { me.region = REGION; saveMe(); }
+      updateRegionUI(); loadProfile(); loadLeaderboard();
+      toast('Ahora juegas por ' + (REGION === 'XX' ? 'el mundo' : countryName(REGION)));
+    });
+  })();
+  updateRegionUI();
 
   // ---------- Perfil y reto del día ----------
   let profile = null;
@@ -152,7 +177,7 @@
   async function loadProfile() {
     if (!me) return;
     try {
-      profile = await api('/api/profile', { playerId: me.playerId, key: me.key });
+      profile = await api('/api/profile', { playerId: me.playerId, key: me.key, region: REGION });
       if (profile.best > (me.best || 0)) { me.best = profile.best; saveMe(); }
       $('homeBest').textContent = fmtN(me.best || 0);
       updateDailyButton();
@@ -280,11 +305,11 @@
     game = null; dead = false; particles = []; popups = []; confetti = [];
     if (!me) {
       show('scrRegister');
-      $('regRegion').textContent = 'Vas a jugar por ' + regionLabel(REGION);
+      $('regRegion').textContent = 'Vas a jugar por ' + regionLabel(REGION) + '. Lo puedes cambiar en el inicio.';
       setTimeout(() => $('regName').focus(), 50);
     } else {
       $('homeName').textContent = me.name;
-      $('homeRegion').textContent = regionLabel(me.region || REGION);
+      updateRegionUI();
       $('homeBest').textContent = fmtN(me.best || 0);
       show('scrHome');
       loadProfile();
@@ -456,7 +481,7 @@
     starting = true;
     $('btnPlay').disabled = $('btnAgain').disabled = $('btnDaily').disabled = true;
     try {
-      session = await api('/api/start', { playerId: me.playerId, key: me.key, region: me.region || REGION, mode });
+      session = await api('/api/start', { playerId: me.playerId, key: me.key, region: REGION, mode });
     } catch (err) {
       starting = false; $('btnPlay').disabled = $('btnAgain').disabled = false; updateDailyButton();
       if (err.status === 401) { try { localStorage.removeItem(STORE); } catch {} me = null; return goHome(); }

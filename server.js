@@ -323,6 +323,10 @@ async function handleApi(req, res, url) {
     if (!rateLimit(ip, 'prof', 60, 60000)) return send(res, 429, { error: 'Demasiadas peticiones' });
     const player = authPlayer(body.playerId, body.key);
     if (!player) return send(res, 401, { error: 'Jugador no válido' });
+    if (body.region !== undefined) {               // el jugador puede corregir su país
+      const r = cleanRegion(body.region);
+      if (r !== player.region) { player.region = r; saveDb(); }
+    }
     return send(res, 200, profileOf(body.playerId, player));
   }
 

@@ -193,6 +193,10 @@ function playBot(seed, maxTicks) {
     check(prof.daily.triesLeft === 0 && prof.achievements.retador, 'perfil con intentos y logros');
     const lbD = await (await fetch(BASE + '/api/leaderboard?region=CO')).json();
     check(run.score === 0 || (lbD.daily.top[0] && lbD.daily.top[0].name === 'Tester'), 'ranking del reto de hoy');
+    await post('/api/profile', { playerId: me.playerId, key: me.key, region: 'PE' });
+    const lbPE = await (await fetch(BASE + '/api/leaderboard?region=PE')).json();
+    check(lbPE.regional.some((x) => x.name === 'Tester'), 'cambiar de país mueve al jugador al ranking de ese país');
+    await post('/api/profile', { playerId: me.playerId, key: me.key, region: 'CO' });
     const free = (await post('/api/start', { playerId: me.playerId, key: me.key })).data;
     check(free.seed !== d1.seed, 'la partida libre usa otro mapa');
 
