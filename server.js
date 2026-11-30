@@ -247,6 +247,15 @@ function pruneDaily() {
   for (const d of Object.keys(db.daily)) if (!keep.has(d)) delete db.daily[d];
 }
 
+// El país se fija al registrarse (automático, por zona horaria) y no se puede cambiar.
+// Jugadores de versiones viejas (sin país fijo) se corrigen una sola vez.
+function fixLegacyRegion(player, region) {
+  if (player.regionLocked || region === undefined) return;
+  player.region = cleanRegion(region);
+  player.regionLocked = true;
+  saveDb();
+}
+
 function profileOf(playerId, p) {
   const day = dayKey();
   const e = dailyEntry(day, playerId, false);
@@ -302,7 +311,7 @@ async function handleApi(req, res, url) {
     const playerId = crypto.randomBytes(16).toString('hex');
     const key = crypto.randomBytes(32).toString('hex');
     db.players[playerId] = {
-      name, keyHash: sha256(key), region: cleanRegion(body.region),
+      name, keyHash: sha256(key), region: cleanRegion(body.region), regionLocked: true,
       best: 0, bestLen: 0, bestAt: 0, games: 0, createdAt: Date.now(), achievements: {},
     };
     db.names[lower] = playerId;
@@ -323,10 +332,7 @@ async function handleApi(req, res, url) {
     if (!rateLimit(ip, 'prof', 60, 60000)) return send(res, 429, { error: 'Demasiadas peticiones' });
     const player = authPlayer(body.playerId, body.key);
     if (!player) return send(res, 401, { error: 'Jugador no válido' });
-    if (body.region !== undefined) {               // el jugador puede corregir su país
-      const r = cleanRegion(body.region);
-      if (r !== player.region) { player.region = r; saveDb(); }
-    }
+    fixLegacyRegion(player, body.region);
     return send(res, 200, profileOf(body.playerId, player));
   }
 
@@ -335,7 +341,7 @@ async function handleApi(req, res, url) {
     if (!rateLimit(ip, 'start', 40, 60000)) return send(res, 429, { error: 'Demasiadas partidas seguidas' });
     const player = authPlayer(body.playerId, body.key);
     if (!player) return send(res, 401, { error: 'Jugador no válido' });
-    if (body.region) player.region = cleanRegion(body.region); // por si cambió de equipo
+    fixLegacyRegion(player, body.region);
     let open = 0;
     for (const s of sessions.values()) if (s.playerId === body.playerId) open++;
     if (open >= 3) {

@@ -127,11 +127,6 @@ input:focus { box-shadow: 4px 4px 0 var(--blue); }
 .hello-tags { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .tag { border: 2px solid var(--ink); border-radius: 999px; padding: 3px 12px; background: #fff; font-size: 16px; }
 .tag-yellow { background: var(--yellow); }
-.tag-select { position: relative; cursor: pointer; padding-right: 26px; }
-.tag-select::after { content: "▾"; position: absolute; right: 10px; top: 50%; translate: 0 -50%; pointer-events: none; }
-.tag-select select { font: inherit; color: inherit; border: 0; background: transparent; cursor: pointer;
-  appearance: none; -webkit-appearance: none; padding: 0; outline: none; }
-.tag-select:focus-within { outline: 3px dashed var(--blue); outline-offset: 3px; }
 .tag b { font-family: var(--display); }
 
 .tabs { display: flex; gap: 8px; margin: 22px 0 0; }

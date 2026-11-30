@@ -93,6 +93,14 @@ function playBot(seed, maxTicks) {
   for (let i = 0; i < Core.CONFIG.SLOW_TICKS + 1; i++) { g.grid[ahead(g)] = Core.EMPTY; Core.step(g); }
   check(Core.tickMs(g) === t0, 'lento se acaba solo');
 
+  // Pausas ganadas: 3 al empezar + 1 cada 3 minutos (máximo 10)
+  console.log('Pausas:');
+  check(Core.pausesAllowed(0) === 3 && Core.pausesAllowed(179999) === 3 && Core.pausesAllowed(180000) === 4,
+    'empiezas con 3 y ganas la 4ª a los 3 minutos');
+  check(Core.pausesAllowed(10 * 3600000) === 10, 'nunca más de 10 pausas');
+  check(Core.validPauses([0, 0, 0]) && !Core.validPauses([0, 0, 0, 0]) && Core.validPauses([0, 0, 0, 180000]),
+    'una pausa solo vale si ya estaba ganada');
+
   // Una partida larga con poderes se repite idéntica
   let found = null;
   for (let sd = 1; sd < 400 && !found; sd++) { const pl = playBot(sd, 1500); if (pl.powers >= 2) found = { sd, pl }; }
@@ -102,7 +110,8 @@ function playBot(seed, maxTicks) {
 
   const dataDir = path.join(__dirname, '..', 'data');
   fs.rmSync(path.join(dataDir, 'db.json'), { force: true });
-  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT } });
+  // margen fijo corto para poder probar la "cámara lenta" sin esperar 20 s
+  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT, SLOW_MARGIN_MS: '1500' } });
   srv.stderr.on('data', () => {});
   await sleep(700);
 
@@ -151,12 +160,28 @@ function playBot(seed, maxTicks) {
     run = playBot(s.seed, 40);
     await sleep(run.ms + 200);
     r = await post('/api/finish', { ...me, sessionId: s.sessionId, inputs: run.inputs, ticks: run.ticks, pauses: [1, 2, 3, 4] });
-    check(r.status === 400, 'más de 3 pausas rechazado');
+    check(r.status === 400, 'una 4ª pausa sin haberla ganado se rechaza');
     s = (await post('/api/start', { playerId: me.playerId, key: me.key })).data;
     run = playBot(s.seed, 40);
     await sleep(run.ms + 200);
     r = await post('/api/finish', { ...me, sessionId: s.sessionId, inputs: run.inputs, ticks: run.ticks, pauses: ['x'] });
     check(r.status === 400, 'pausa con datos raros rechazada');
+
+    // ---------- Trucos tipo Cheat Engine / celular rooteado ----------
+    console.log('Trucos (Cheat Engine, root):');
+    // a) Invencibilidad: el truco deja seguir jugando tras chocar; en el mapa real ya había muerto
+    s = (await post('/api/start', { playerId: me.playerId, key: me.key })).data;
+    { const g = Core.createGame(s.seed); while (g.alive) Core.step(g); run = { inputs: [], ticks: g.tick + 30, ms: g.elapsedMs }; }
+    await sleep(run.ms + 200);
+    r = await post('/api/finish', { ...me, sessionId: s.sessionId, inputs: run.inputs, ticks: run.ticks });
+    check(r.status === 400, 'invencibilidad (seguir vivo tras chocar) rechazada');
+    // b) Cámara lenta (speed hack hacia abajo): la partida dura mucho más de lo normal
+    s = (await post('/api/start', { playerId: me.playerId, key: me.key })).data;
+    run = playBot(s.seed, 40);
+    await sleep(run.ms * 1.15 + 2500);
+    r = await post('/api/finish', { ...me, sessionId: s.sessionId, inputs: run.inputs, ticks: run.ticks });
+    check(r.status === 400, 'cámara lenta rechazada');
+    // c) Puntaje editado en memoria: el servidor lo ignora (ya probado arriba con 999999)
 
     // Partida legítima más larga (con una pausa registrada)
     s = (await post('/api/start', { playerId: me.playerId, key: me.key })).data;
@@ -193,10 +218,9 @@ function playBot(seed, maxTicks) {
     check(prof.daily.triesLeft === 0 && prof.achievements.retador, 'perfil con intentos y logros');
     const lbD = await (await fetch(BASE + '/api/leaderboard?region=CO')).json();
     check(run.score === 0 || (lbD.daily.top[0] && lbD.daily.top[0].name === 'Tester'), 'ranking del reto de hoy');
-    await post('/api/profile', { playerId: me.playerId, key: me.key, region: 'PE' });
+    const pe = (await post('/api/profile', { playerId: me.playerId, key: me.key, region: 'PE' })).data;
     const lbPE = await (await fetch(BASE + '/api/leaderboard?region=PE')).json();
-    check(lbPE.regional.some((x) => x.name === 'Tester'), 'cambiar de país mueve al jugador al ranking de ese país');
-    await post('/api/profile', { playerId: me.playerId, key: me.key, region: 'CO' });
+    check(pe.region === 'CO' && !lbPE.regional.some((x) => x.name === 'Tester'), 'el país queda fijo: no se puede saltar a otro ranking');
     const free = (await post('/api/start', { playerId: me.playerId, key: me.key })).data;
     check(free.seed !== d1.seed, 'la partida libre usa otro mapa');
 
