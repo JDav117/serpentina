@@ -8,8 +8,13 @@
   const $ = (id) => document.getElementById(id);
   const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const PAUSES_PER_GAME = 3;
-  const PAUSE_MS = 60000;
+  const PAUSE_MS = Core.CONFIG.PAUSE_MAX_MS;          // competitivo y reto
+  const LIBRE_PAUSE_MS = 60 * 60 * 1000;              // libre: hasta 1 hora
+  const MODE_INFO = {
+    comp:  { chip: '🏆', tag: '🏆 Competitivo', name: 'competitivo' },
+    libre: { chip: '🎈 Libre', tag: '🎈 Libre', name: 'libre' },
+    daily: { chip: '📅 Reto', tag: '📅 Reto del día', name: 'del reto de hoy' },
+  };
 
   // ---------- Región del jugador (sin GPS: zona horaria / idioma) ----------
   const TZ_CC = {
@@ -77,12 +82,13 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // ---------- Pantallas ----------
-  const SCREENS = ['scrRegister', 'scrHome', 'scrPause', 'scrOver', 'scrAch', 'scrSkins'];
+  const SCREENS = ['scrRegister', 'scrRecover', 'scrCode', 'scrHome', 'scrPause', 'scrOver', 'scrAch', 'scrSkins',
+    'scrRanking', 'scrAccount'];
   let screen = null;
   function show(id) {
     screen = id;
     for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id);
-    $('brand').classList.toggle('hidden', !(id === 'scrRegister' || id === 'scrHome'));
+    $('brand').classList.toggle('hidden', !['scrRegister', 'scrRecover', 'scrCode', 'scrHome'].includes(id));
     const ov = $('overlay');
     ov.classList.remove('hidden');
     ov.classList.toggle('cover', id === 'scrPause');
@@ -100,26 +106,19 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 2400);
   }
 
-  // ---------- Ranking ----------
-  let lbTab = 'global';
-  let lbData = { global: [], regional: [], region: REGION };
-  function renderBoard() {
-    const rows = lbTab === 'global' ? lbData.global : lbTab === 'regional' ? lbData.regional
-      : ((lbData.daily && lbData.daily.top) || []);
-    const ol = $('lbList'); ol.textContent = '';
+  // ---------- Pantalla de Ranking ----------
+  let rkMode = 'comp', rkReq = 0;
+  function fillList(ol, rows, emptyText, showCC) {
+    ol.textContent = '';
     if (!rows.length) {
-      const li = document.createElement('li'); li.className = 'empty';
-      li.textContent = lbTab === 'regional' ? `Nadie de ${countryName(REGION)} ha jugado. El primer puesto es tuyo.`
-        : lbTab === 'daily' ? 'Nadie ha jugado el reto de hoy. El primer puesto es tuyo.'
-        : 'Nadie ha jugado todavía. El primer puesto es tuyo.';
-      ol.append(li); return;
+      const li = document.createElement('li'); li.className = 'empty'; li.textContent = emptyText; ol.append(li); return;
     }
     rows.forEach((row, i) => {
       const li = document.createElement('li');
       if (me && row.name === me.name) li.classList.add('me');
       const rk = document.createElement('span'); rk.className = 'rank'; rk.textContent = i + 1;
       const nm = document.createElement('span'); nm.className = 'nm';
-      if (lbTab !== 'regional' && row.region && row.region !== 'XX') {
+      if (showCC && row.region && row.region !== 'XX') {
         const cc = document.createElement('span'); cc.className = 'cc'; cc.textContent = row.region; nm.append(cc);
       }
       const who = document.createElement('span'); who.className = 'who'; who.textContent = row.name; nm.append(who);
@@ -127,53 +126,74 @@
       li.append(rk, nm, sc); ol.append(li);
     });
   }
-  async function loadLeaderboard() {
+  function meLine(el, info, isCountry) {
+    el.textContent = '';
+    if (!me) return;
+    if (isCountry && REGION === 'XX') { el.textContent = 'No detectamos tu país: cuentas solo en el mundo.'; return; }
+    if (!info.rank) {
+      el.textContent = rkMode === 'daily' ? 'Aún no tienes puntaje en el reto de hoy.' : 'Aún no tienes puntaje en este modo.';
+      return;
+    }
+    el.append('Tú: puesto ');
+    const b = document.createElement('b'); b.textContent = fmtN(info.rank); el.append(b);
+    el.append(` de ${fmtN(info.total)} (${fmtN(info.myScore)} pts)`);
+  }
+  async function openRanking(m) {
+    rkMode = m || rkMode;
+    for (const t of document.querySelectorAll('.rk-tab')) {
+      const on = t.dataset.mode === rkMode;
+      t.classList.toggle('active', on); t.setAttribute('aria-selected', String(on));
+    }
+    $('rkCountryTitle').textContent = REGION === 'XX' ? '📍 Mi país' : '📍 ' + countryName(REGION);
+    for (const id of ['rkWorld', 'rkCountry']) fillList($(id), [], 'Cargando…');
+    $('rkWorldMe').textContent = ''; $('rkCountryMe').textContent = '';
+    show('scrRanking');
+    const req = ++rkReq;
     try {
-      lbData = await api('/api/leaderboard?region=' + encodeURIComponent(REGION));
-      for (const row of lbData.global) {
-        if (me && row.name === me.name && row.score > (me.best || 0)) { me.best = row.score; saveMe(); }
-      }
-      if (me) $('homeBest').textContent = fmtN(me.best || 0);
-      renderBoard();
+      const d = await api(`/api/ranking?mode=${rkMode}&region=${encodeURIComponent(REGION)}&me=${encodeURIComponent(me ? me.name : '')}`);
+      if (req !== rkReq) return;                       // el jugador ya cambió de pestaña
+      const empty = rkMode === 'daily' ? 'Nadie ha jugado el reto de hoy. El primer puesto es tuyo.'
+        : 'Nadie ha jugado este modo todavía. El primer puesto es tuyo.';
+      fillList($('rkWorld'), d.world.top, empty, true);
+      fillList($('rkCountry'), d.country.top, REGION === 'XX' ? 'Sin país detectado.' : `Nadie de ${countryName(REGION)} todavía. ¡Sé el primero!`, false);
+      meLine($('rkWorldMe'), d.world, false);
+      meLine($('rkCountryMe'), d.country, true);
     } catch {
-      const ol = $('lbList'); ol.textContent = '';
-      const li = document.createElement('li'); li.className = 'empty';
-      li.textContent = 'Sin conexión: abre el juego con JUGAR.bat'; ol.append(li);
+      if (req !== rkReq) return;
+      for (const id of ['rkWorld', 'rkCountry']) fillList($(id), [], 'Sin conexión con el servidor.');
     }
   }
-  for (const t of document.querySelectorAll('.tab')) {
-    t.addEventListener('click', () => {
-      document.querySelectorAll('.tab').forEach((x) => { x.classList.remove('active'); x.setAttribute('aria-selected', 'false'); });
-      t.classList.add('active'); t.setAttribute('aria-selected', 'true');
-      lbTab = t.dataset.tab; renderBoard();
-    });
-  }
-  function updateRegionUI() {
-    $('tabRegional').textContent = REGION === 'XX' ? '📍 Mi país' : '📍 ' + countryName(REGION);
-    $('homeRegion').textContent = regionLabel(REGION);
-  }
+  for (const t of document.querySelectorAll('.rk-tab')) t.addEventListener('click', () => openRanking(t.dataset.mode));
+  $('btnRanking').addEventListener('click', () => openRanking('comp'));
+  $('btnOverRanking').addEventListener('click', () => openRanking(lastMode));
+  function updateRegionUI() { $('homeRegion').textContent = regionLabel(REGION); }
   updateRegionUI();
 
   // ---------- Perfil y reto del día ----------
   let profile = null;
-  let mode = 'free', lastMode = 'free';
+  let mode = 'comp', lastMode = 'comp';
+  const bestMax = (prof) => (prof && prof.best ? Math.max(prof.best.comp || 0, prof.best.libre || 0) : 0);
+  function updateHomeBests() {
+    $('homeBestComp').textContent = fmtN(profile ? profile.best.comp : 0);
+    $('homeBestLibre').textContent = fmtN(profile ? profile.best.libre : 0);
+  }
   async function loadProfile() {
     if (!me) return;
     try {
       profile = await api('/api/profile', { playerId: me.playerId, key: me.key, region: DETECTED });
       if (profile.region && profile.region !== REGION) {          // el país fijo lo decide el servidor
         REGION = profile.region; me.region = REGION; me.regionLocked = true; saveMe();
-        updateRegionUI(); loadLeaderboard();
+        updateRegionUI();
       } else if (!me.regionLocked) { me.regionLocked = true; saveMe(); }
-      if (profile.best > (me.best || 0)) { me.best = profile.best; saveMe(); }
-      $('homeBest').textContent = fmtN(me.best || 0);
+      updateHomeBests();
       updateDailyButton();
       updateAchCount();
       if (!isUnlocked(skin, profile)) { skin = Meta.SKINS[0]; try { localStorage.setItem('serpentina_skin', skin.id); } catch {} }
     } catch (err) {
-      if (err.status === 401) { try { localStorage.removeItem(STORE); } catch {} me = null; goHome(); }
+      if (err.status === 401) { forgetMe(); goHome(); toast('Tu sesión en este equipo se cerró. Entra con tu código.'); }
     }
   }
+  function forgetMe() { try { localStorage.removeItem(STORE); } catch {} me = null; profile = null; }
   function untilText(ms) {
     const m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60);
     return h > 0 ? `${h} h ${m % 60} min` : `${m} min`;
@@ -241,7 +261,7 @@
   $('btnAch').addEventListener('click', openAchievements);
 
   // ---------- Colores de serpiente ----------
-  const isUnlocked = (k, prof) => Meta.skinUnlocked(k, Math.max((prof && prof.best) || 0, (me && me.best) || 0), prof && prof.achievements);
+  const isUnlocked = (k, prof) => Meta.skinUnlocked(k, bestMax(prof), prof && prof.achievements);
   function unlockText(k) {
     if (k.unlock.ach) {
       const a = Meta.ACHIEVEMENTS.find((x) => x.id === k.unlock.ach);
@@ -296,13 +316,80 @@
       setTimeout(() => $('regName').focus(), 50);
     } else {
       $('homeName').textContent = me.name;
-      updateRegionUI();
-      $('homeBest').textContent = fmtN(me.best || 0);
+      updateRegionUI(); updateHomeBests();
       show('scrHome');
       loadProfile();
     }
-    loadLeaderboard();
   }
+
+  // Código secreto: se muestra al registrarse o al crear uno nuevo
+  let afterCode = null;
+  function showCode(code, then) {
+    $('codeBox').textContent = code; afterCode = then; show('scrCode');
+  }
+  $('btnCopyCode').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('codeBox').textContent); toast('Código copiado'); }
+    catch { toast('No se pudo copiar: anótalo a mano'); }
+  });
+  $('btnCodeDone').addEventListener('click', () => { const f = afterCode || goHome; afterCode = null; f(); });
+
+  // Entrar con nombre + código desde otro equipo
+  $('btnGoRecover').addEventListener('click', () => { $('recMsg').textContent = ''; show('scrRecover'); setTimeout(() => $('recName').focus(), 50); });
+  $('btnRecBack').addEventListener('click', goHome);
+  $('recCode').addEventListener('input', () => {
+    const raw = $('recCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    $('recCode').value = raw.length > 4 ? raw.slice(0, 4) + '-' + raw.slice(4) : raw;
+  });
+  $('recForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('recBtn'); btn.disabled = true; $('recMsg').textContent = '';
+    try {
+      const r = await api('/api/recover', { name: $('recName').value, code: $('recCode').value });
+      me = { playerId: r.playerId, key: r.key, name: r.name, region: r.region, regionLocked: true };
+      REGION = r.region; saveMe();
+      $('recName').value = ''; $('recCode').value = '';
+      goHome(); toast(`¡Hola de nuevo, ${r.name}!`);
+    } catch (err) { $('recMsg').textContent = err.message; }
+    btn.disabled = false;
+  });
+
+  // Mi cuenta
+  let logoutArmed = null;
+  async function openAccount() {
+    if (!me) return goHome();
+    if (!profile) await loadProfile();
+    if (!profile) return;
+    $('accName').textContent = profile.name;
+    $('accRegion').textContent = regionLabel(profile.region);
+    $('accComp').textContent = fmtN(profile.best.comp);
+    $('accLibre').textContent = fmtN(profile.best.libre);
+    $('accGames').textContent = fmtN(profile.games);
+    $('accCodeInfo').textContent = profile.hasRecovery
+      ? 'Ya tienes un código. Si lo perdiste, crea uno nuevo: el anterior dejará de servir.'
+      : 'Aún no tienes código. Créalo para poder entrar desde otro celular o PC.';
+    $('btnNewCode').textContent = profile.hasRecovery ? 'Crear código nuevo' : 'Crear código';
+    resetLogout();
+    show('scrAccount');
+  }
+  function resetLogout() { clearTimeout(logoutArmed); logoutArmed = null; $('btnLogout').textContent = 'Cerrar sesión aquí'; }
+  $('btnAccount').addEventListener('click', openAccount);
+  $('btnNewCode').addEventListener('click', async () => {
+    try {
+      const r = await api('/api/recovery/new', { playerId: me.playerId, key: me.key });
+      profile.hasRecovery = true;
+      showCode(r.recovery, openAccount);
+    } catch (err) { toast(err.message); }
+  });
+  $('btnLogout').addEventListener('click', async () => {
+    if (!logoutArmed) {                                  // primer toque: pedir confirmación
+      $('btnLogout').textContent = profile && profile.hasRecovery ? '¿Seguro? Toca otra vez' : 'Sin código no podrás volver. ¿Seguro?';
+      logoutArmed = setTimeout(resetLogout, 4000);
+      return;
+    }
+    resetLogout();
+    try { await api('/api/logout', { playerId: me.playerId, key: me.key }); } catch {}
+    forgetMe(); goHome(); toast('Sesión cerrada en este equipo');
+  });
 
   let checkTimer = null;
   $('regName').addEventListener('input', () => {
@@ -322,9 +409,10 @@
     e.preventDefault();
     const btn = $('regBtn'); btn.disabled = true;
     try {
-      me = await api('/api/register', { name: $('regName').value, region: REGION });
-      me.region = REGION; me.regionLocked = true; me.best = 0; saveMe();
-      goHome();
+      const r = await api('/api/register', { name: $('regName').value, region: REGION });
+      me = { playerId: r.playerId, key: r.key, name: r.name, region: r.region, regionLocked: true };
+      REGION = r.region; saveMe();
+      showCode(r.recovery, goHome);
     } catch (err) { $('regMsg').textContent = err.message; }
     btn.disabled = false;
   });
@@ -373,7 +461,9 @@
   let game = null, session = null;
   let inputs = [], queue = [];
   let running = false, starting = false, paused = false, dead = false, finishing = false;
-  let pausesLeft = PAUSES_PER_GAME, pauseTicks = [], pauseTimer = null, pauseEndsAt = 0;
+  let pauseTicks = [], pauseTimer = null, pauseEndsAt = 0, earnedPauses = Core.CONFIG.PAUSES_START;
+  const pausesLeftNow = () => (mode === 'libre' ? Infinity
+    : (game ? Core.pausesAllowed(game.elapsedMs) : Core.CONFIG.PAUSES_START) - pauseTicks.length);
   let last = 0, acc = 0, alpha = 1;
   let prevHead = 0, prevTail = 0;
   let particles = [], popups = [], confetti = [];
@@ -413,7 +503,7 @@
       return;
     }
     if (e.code === 'Enter' || e.code === 'Space') {
-      if (screen === 'scrHome') { e.preventDefault(); startGame('free'); }
+      if (screen === 'scrHome') { e.preventDefault(); startGame('comp'); }
       else if (screen === 'scrOver') { e.preventDefault(); $('btnAgain').click(); }
       else if (screen === 'scrPause') { e.preventDefault(); resumeGame(); }
     }
@@ -435,12 +525,17 @@
     if (queue.length < 3) queue.push(d);
   }
 
-  $('btnPlay').addEventListener('click', () => startGame('free'));
+  $('btnComp').addEventListener('click', () => startGame('comp'));
+  $('btnLibre').addEventListener('click', () => startGame('libre'));
   $('btnDaily').addEventListener('click', () => startGame('daily'));
   $('btnAgain').addEventListener('click', () => {
-    const canDaily = lastMode === 'daily' && profile && profile.daily.triesLeft > 0;
-    startGame(canDaily ? 'daily' : 'free');
+    if (lastMode !== 'daily') return startGame(lastMode);
+    startGame(profile && profile.daily.triesLeft > 0 ? 'daily' : 'comp');
   });
+  function setPlayDisabled(v) {
+    for (const id of ['btnComp', 'btnLibre', 'btnAgain']) $(id).disabled = v;
+    if (v) $('btnDaily').disabled = true; else updateDailyButton();
+  }
   $('btnHome').addEventListener('click', goHome);
   $('btnPause').addEventListener('click', () => { $('btnPause').blur(); pauseGame(false); });
   $('btnResume').addEventListener('click', resumeGame);
@@ -464,54 +559,64 @@
   async function startGame(m) {
     if (starting || running || paused || finishing) return;
     if (!me) return goHome();
-    mode = m === 'daily' ? 'daily' : 'free';
+    mode = m === 'daily' || m === 'libre' ? m : 'comp';
     starting = true;
-    $('btnPlay').disabled = $('btnAgain').disabled = $('btnDaily').disabled = true;
+    setPlayDisabled(true);
     try {
       session = await api('/api/start', { playerId: me.playerId, key: me.key, region: DETECTED, mode });
     } catch (err) {
-      starting = false; $('btnPlay').disabled = $('btnAgain').disabled = false; updateDailyButton();
-      if (err.status === 401) { try { localStorage.removeItem(STORE); } catch {} me = null; return goHome(); }
+      starting = false; setPlayDisabled(false);
+      if (err.status === 401) { forgetMe(); goHome(); return toast('Tu sesión en este equipo se cerró. Entra con tu código.'); }
       toast(err.message); loadProfile(); return;
     }
     lastMode = mode;
     if (mode === 'daily' && profile) { profile.daily.triesLeft = session.triesLeft; profile.daily.tries = 3 - session.triesLeft; }
-    $('hudMode').classList.toggle('hidden', mode !== 'daily');
+    $('hudMode').textContent = MODE_INFO[mode].chip;
     game = Core.createGame(session.seed);
     buildMinimapRocks();
     inputs = []; queue = []; particles = []; popups = []; confetti = [];
     shake = 0; flash = 0; acc = 0; alpha = 1; dead = false;
-    pausesLeft = PAUSES_PER_GAME; pauseTicks = []; updatePauseChip();
+    pauseTicks = []; earnedPauses = Core.CONFIG.PAUSES_START; updatePauseChip();
     prevHead = game.body[game.head]; prevTail = game.body[game.tail];
     hideOverlay(); updateHud(); updatePowersHud();
     await countdown(['3', '2', '1', '¡Ya!']);
-    starting = false; $('btnPlay').disabled = $('btnAgain').disabled = false; updateDailyButton();
+    starting = false; setPlayDisabled(false);
     running = true; last = performance.now();
   }
 
   function updatePauseChip() {
-    $('pauseLeft').textContent = pausesLeft;
-    $('btnPause').setAttribute('aria-disabled', String(pausesLeft === 0));
-    $('btnPause').style.opacity = pausesLeft === 0 ? '.5' : '1';
+    const left = pausesLeftNow();
+    $('pauseLeft').textContent = left === Infinity ? '∞' : left;
+    $('btnPause').setAttribute('aria-disabled', String(left === 0));
+    $('btnPause').style.opacity = left === 0 ? '.5' : '1';
   }
 
   function pauseGame(auto) {
     if (!running || starting) return;
-    if (pausesLeft <= 0) {
-      if (auto) endGame('hidden'); else toast('Ya usaste tus 3 pausas de esta partida');
+    if (pausesLeftNow() <= 0) {
+      if (auto) endGame('hidden');
+      else toast(Core.pausesAllowed(game.elapsedMs) >= Core.CONFIG.PAUSES_MAX
+        ? 'Ya usaste todas tus pausas' : 'Sin pausas por ahora: ganas una cada 3 minutos');
       return;
     }
-    running = false; paused = true; pausesLeft--; queue = [];
+    running = false; paused = true; queue = [];
     pauseTicks.push(game.tick); updatePauseChip();
-    $('pauseInfo').textContent = pausesLeft === 0 ? 'Esta es tu última pausa.'
-      : `Te quedan ${pausesLeft} pausa${pausesLeft === 1 ? '' : 's'} en esta partida.`;
+    const limit = mode === 'libre' ? LIBRE_PAUSE_MS : PAUSE_MS;
+    if (mode === 'libre') {
+      $('pauseInfo').textContent = 'Pausa libre: vuelve cuando quieras, tienes hasta 1 hora.';
+    } else {
+      const left = pausesLeftNow();
+      const more = Core.pausesAllowed(game.elapsedMs) < Core.CONFIG.PAUSES_MAX ? ' Ganas una más cada 3 minutos.' : '';
+      $('pauseInfo').textContent = (left === 0 ? 'No te quedan pausas por ahora.'
+        : `Te quedan ${left} pausa${left === 1 ? '' : 's'}.`) + more;
+    }
     show('scrPause');
-    pauseEndsAt = Date.now() + PAUSE_MS;
+    pauseEndsAt = Date.now() + limit;
     $('pauseBar').style.transform = 'scaleX(1)';
     clearInterval(pauseTimer);
     pauseTimer = setInterval(() => {
       const left = pauseEndsAt - Date.now();
-      $('pauseBar').style.transform = `scaleX(${Math.max(0, left / PAUSE_MS)})`;
+      $('pauseBar').style.transform = `scaleX(${Math.max(0, left / limit)})`;
       if (left <= 0) { clearInterval(pauseTimer); endGame('timeout'); }
     }, 200);
   }
@@ -554,7 +659,7 @@
     }
 
     if (goHomeAfter) {
-      request.then((r) => { if (r.best > (me.best || 0)) { me.best = r.best; saveMe(); } }).catch(() => {});
+      request.then(() => loadProfile()).catch(() => {});
       finishing = false;
       goHome();
       return;
@@ -564,7 +669,7 @@
     const stamp = $('overStamp');
     stamp.textContent = titles[reason] || 'Fin';
     stamp.classList.remove('win');
-    $('overMode').classList.toggle('hidden', mode !== 'daily');
+    $('overMode').textContent = MODE_INFO[mode].tag;
     $('overAch').classList.add('hidden');
     setAgainLabel();
     $('overScore').textContent = fmtN(game.score);
@@ -580,34 +685,29 @@
       const before = unlockedSkinIds(profile);
       animateNumber($('overScore'), r.score);
       fillStats(r);
-      if (r.best > (me.best || 0)) { me.best = r.best; saveMe(); }
+      if (profile && mode !== 'daily') profile.best[mode] = Math.max(profile.best[mode] || 0, r.best || 0);
+      if (profile && r.daily) { profile.daily.triesLeft = r.daily.triesLeft; profile.daily.best = r.best; }
+      if (profile) profile.games = (profile.games || 0) + 1;
       const best = r.best || 0;
-      if (r.record && r.score > 0) {
-        stamp.textContent = '¡Nuevo récord!'; stamp.classList.add('win');
+      if (r.record) {
+        stamp.textContent = mode === 'daily' ? '¡Mejor de hoy!' : '¡Nuevo récord!'; stamp.classList.add('win');
         stamp.style.animation = 'none'; void stamp.offsetWidth; stamp.style.animation = '';
         $('recordFill').style.width = '100%';
-        $('recordText').textContent = r.prevBest > 0 ? `Superaste tu récord anterior de ${fmtN(r.prevBest)} puntos.` : 'Este es tu primer récord.';
+        $('recordText').textContent = r.prevBest > 0
+          ? `Superaste tu récord ${MODE_INFO[mode].name} de ${fmtN(r.prevBest)} puntos.`
+          : (mode === 'daily' ? 'Tu primer puntaje en el reto de hoy.' : `Tu primer récord en modo ${MODE_INFO[mode].name}.`);
         celebrate(); beep(990, 0.25, 0.06, 'triangle');
       } else if (best > 0) {
         $('recordFill').style.width = Math.round((r.score / best) * 100) + '%';
-        $('recordText').textContent = `Te faltaron ${fmtN(best - r.score)} puntos para tu récord de ${fmtN(best)}.`;
+        $('recordText').textContent = `Te faltaron ${fmtN(best - r.score)} puntos para tu récord ${MODE_INFO[mode].name} (${fmtN(best)}).`;
       } else {
         $('recordText').textContent = 'Come algo para aparecer en el ranking.';
       }
       $('overRanks').textContent = '';
-      if (r.daily) {
-        if (profile) { profile.daily.triesLeft = r.daily.triesLeft; profile.daily.best = r.daily.best; }
-        if (r.daily.rank) addRankTag(`📅 Puesto ${r.daily.rank} en el reto de hoy`);
-        addRankTag(`Tu mejor de hoy: ${fmtN(r.daily.best)}`);
-        if (r.daily.record && !r.record) {
-          stamp.textContent = '¡Mejor de hoy!'; stamp.classList.add('win');
-          stamp.style.animation = 'none'; void stamp.offsetWidth; stamp.style.animation = '';
-        }
-        setAgainLabel();
-      }
-      if (r.rankGlobal) addRankTag(`🌍 Puesto ${r.rankGlobal} en el mundo`);
-      if (r.rankRegional) addRankTag(`📍 Puesto ${r.rankRegional} en ${countryName(me.region)}`);
-      if (profile) { profile.best = Math.max(profile.best || 0, r.best || 0); }
+      const when = mode === 'daily' ? ' hoy' : '';
+      if (r.ranks && r.ranks.world) addRankTag(`🌍 Puesto ${fmtN(r.ranks.world)} de ${fmtN(r.ranks.worldTotal)}${when} en el mundo`);
+      if (r.ranks && r.ranks.country) addRankTag(`📍 Puesto ${fmtN(r.ranks.country)} de ${fmtN(r.ranks.countryTotal)}${when} en ${countryName(REGION)}`);
+      setAgainLabel();
       showNewAchievements(r.newAchievements || []);
       const newSkins = profile ? Meta.SKINS.filter((k) => !before.has(k.id) && isUnlocked(k, profile)) : [];
       showNewSkins(newSkins);
@@ -622,7 +722,7 @@
     const b = $('btnAgain');
     if (mode !== 'daily') { b.textContent = 'Jugar otra vez'; return; }
     const left = profile ? profile.daily.triesLeft : 0;
-    b.textContent = left > 0 ? `Otro intento (${left})` : 'Partida libre';
+    b.textContent = left > 0 ? `Otro intento (${left})` : 'Jugar competitivo';
   }
 
   function fillStats(r) {
@@ -684,6 +784,11 @@
     else if (sound === 'shield') beep(180, 0.2, 0.08, 'sawtooth');
     if (game.events.length) updateHud(true);
     updatePowersHud();
+    const allowed = Core.pausesAllowed(game.elapsedMs);
+    if (mode !== 'libre' && allowed > earnedPauses) {
+      earnedPauses = allowed; updatePauseChip();
+      toast('⏸ ¡Ganaste una pausa extra!'); beep(990, 0.1, 0.04, 'triangle');
+    }
   }
   function updatePowersHud() {
     for (const el of document.querySelectorAll('.pw')) {

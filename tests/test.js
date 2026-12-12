@@ -108,17 +108,30 @@ function playBot(seed, maxTicks) {
   check(found && rp.ok && rp.score === found.pl.score && rp.powers === found.pl.powers,
     `repetición idéntica con poderes (${found ? found.pl.powers : 0} poderes, ${found ? found.pl.score : 0} pts)`);
 
-  const dataDir = path.join(__dirname, '..', 'data');
-  fs.rmSync(path.join(dataDir, 'db.json'), { force: true });
+  // Las pruebas usan su propio archivo temporal (nunca tocan tu ranking real en data/db.json)
+  const os = require('os');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'serpentina-pruebas-'));
+  const env = { ...process.env, PORT, SLOW_MARGIN_MS: '1500', DATA_FILE: path.join(tmpDir, 'db.json') };
+  if (process.env.MONGODB_URI) {                       // modo MongoDB: base de pruebas limpia
+    env.MONGODB_DB = process.env.MONGODB_DB || 'serpentina_pruebas';
+    const { MongoClient } = require('mongodb');
+    const c = await MongoClient.connect(process.env.MONGODB_URI);
+    await c.db(env.MONGODB_DB).dropDatabase(); await c.close();
+    console.log(`(modo MongoDB: base ${env.MONGODB_DB})`);
+  }
   // margen fijo corto para poder probar la "cámara lenta" sin esperar 20 s
-  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT, SLOW_MARGIN_MS: '1500' } });
-  srv.stderr.on('data', () => {});
-  await sleep(700);
+  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env });
+  let srvLog = ''; srv.stdout.on('data', (d) => { srvLog += d; }); srv.stderr.on('data', (d) => { srvLog += d; });
+  for (let i = 0; i < 60; i++) {                        // esperar a que el servidor esté listo
+    try { if ((await fetch(BASE + '/api/ranking')).ok) break; } catch {}
+    await sleep(250);
+  }
 
   try {
     console.log('Servidor:');
     const reg = await post('/api/register', { name: 'Tester', region: 'CO' });
     check(reg.status === 200 && reg.data.key, 'registro con region');
+    check(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(reg.data.recovery || ''), 'el registro entrega un código de recuperación');
     const dup = await post('/api/register', { name: 'tester' });
     check(dup.status === 409, 'nombre duplicado rechazado');
     const xss = await post('/api/register', { name: '<script>' });
@@ -190,13 +203,56 @@ function playBot(seed, maxTicks) {
     r = await post('/api/finish', { ...me, sessionId: s.sessionId, inputs: run.inputs, ticks: run.ticks, pauses: [Math.floor(run.ticks / 2)] });
     check(r.status === 200 && r.data.score === run.score && run.score > 0, `partida legítima con pausa aceptada (${run.score} pts)`);
     check(Number.isInteger(r.data.eaten) && Number.isInteger(r.data.golds) && r.data.record === true, 'devuelve estadísticas (comidas, estrellas, récord)');
-    check(r.data.rankGlobal === 1 && r.data.rankRegional === 1, 'devuelve rank mundial y regional');
+    check(r.data.ranks.world === 1 && r.data.ranks.country === 1 && r.data.mode === 'comp', 'devuelve puesto mundial y del país');
 
     const lb = await (await fetch(BASE + '/api/leaderboard?region=CO')).json();
     check(lb.global.length === 1 && lb.global[0].name === 'Tester', 'top mundial actualizado');
     check(lb.regional.length === 1 && lb.regional[0].region === 'CO', 'top regional filtra por pais');
     const lbOther = await (await fetch(BASE + '/api/leaderboard?region=MX')).json();
     check(lbOther.regional.length === 0, 'top regional de otro pais queda vacio');
+
+    // ---------- Pantalla de ranking (Top 50 + tu puesto) ----------
+    console.log('Ranking:');
+    const rk = await (await fetch(BASE + '/api/ranking?mode=comp&region=CO&me=tester')).json();
+    check(rk.world.top[0].name === 'Tester' && rk.world.rank === 1 && rk.world.total === 1, 'ranking mundial con tu puesto');
+    check(rk.country.top.length === 1 && rk.country.rank === 1, 'ranking del país con tu puesto');
+    const rkL = await (await fetch(BASE + '/api/ranking?mode=libre&region=CO&me=Tester')).json();
+    check(rkL.world.top.length === 0 && rkL.world.rank === null, 'el ranking libre es aparte (vacío)');
+
+    // ---------- Modo libre ----------
+    console.log('Modo libre:');
+    s = (await post('/api/start', { playerId: me.playerId, key: me.key, mode: 'libre' })).data;
+    check(s.mode === 'libre', 'se puede iniciar el modo libre');
+    run = playBot(s.seed, 120);
+    await sleep(run.ms + 200);
+    const manyPauses = Array.from({ length: 12 }, (_, i) => i + 1);    // 12 pausas al empezar: en competitivo sería trampa
+    r = await post('/api/finish', { ...me, sessionId: s.sessionId, inputs: run.inputs, ticks: run.ticks, pauses: manyPauses });
+    check(r.status === 200 && r.data.mode === 'libre' && r.data.score === run.score, `pausas ilimitadas aceptadas en libre (${run.score} pts)`);
+    const rkL2 = await (await fetch(BASE + '/api/ranking?mode=libre&region=CO&me=Tester')).json();
+    const rkC2 = await (await fetch(BASE + '/api/ranking?mode=comp&region=CO&me=Tester')).json();
+    check(run.score === 0 || (rkL2.world.top[0].name === 'Tester' && rkL2.world.top[0].score === run.score),
+      'el puntaje libre va a su propio ranking');
+    check(rkC2.world.top[0].score === rk.world.top[0].score, 'jugar en libre no cambia tu récord competitivo');
+
+    // ---------- Código de recuperación (entrar desde otro equipo) ----------
+    console.log('Recuperar cuenta:');
+    const bad = await post('/api/recover', { name: 'Tester', code: 'AAAA-AAAA' });
+    check(bad.status === 401, 'código equivocado rechazado');
+    const rec = await post('/api/recover', { name: 'tester', code: reg.data.recovery.toLowerCase().replace('-', ' ') });
+    check(rec.status === 200 && rec.data.playerId === me.playerId && rec.data.key !== me.key, 'con nombre + código entras en otro equipo');
+    const other = { playerId: rec.data.playerId, key: rec.data.key };
+    check((await post('/api/profile', other)).status === 200 && (await post('/api/profile', me)).status === 200,
+      'los dos equipos siguen con sesión');
+    await post('/api/logout', other);
+    check((await post('/api/profile', other)).status === 401 && (await post('/api/profile', me)).status === 200,
+      'cerrar sesión en un equipo no afecta al otro');
+    const nc = await post('/api/recovery/new', me);
+    const oldAgain = await post('/api/recover', { name: 'Tester', code: reg.data.recovery });
+    const newOk = await post('/api/recover', { name: 'Tester', code: nc.data.recovery });
+    check(oldAgain.status === 401 && newOk.status === 200, 'un código nuevo reemplaza al anterior');
+    for (let i = 0; i < 5; i++) await post('/api/recover', { name: 'Tester', code: 'ZZZZ-ZZZZ' });
+    const locked = await post('/api/recover', { name: 'Tester', code: nc.data.recovery });
+    check(locked.status === 429, 'muchos intentos fallidos bloquean por un rato');
 
     // ---------- Reto del día ----------
     console.log('Reto del día:');
@@ -208,7 +264,7 @@ function playBot(seed, maxTicks) {
     run = playBot(d1.seed, 160);
     await sleep(run.ms + 200);
     r = await post('/api/finish', { ...me, sessionId: d1.sessionId, inputs: run.inputs, ticks: run.ticks });
-    check(r.status === 200 && r.data.daily && r.data.daily.best === run.score, `reto verificado (${run.score} pts)`);
+    check(r.status === 200 && r.data.daily && r.data.best === run.score && r.data.daily.triesLeft === 2, `reto verificado (${run.score} pts)`);
     check(r.data.newAchievements.includes('retador'), 'logro "Retador" otorgado por el servidor');
     await post('/api/start', { playerId: me.playerId, key: me.key, mode: 'daily' });
     await post('/api/start', { playerId: me.playerId, key: me.key, mode: 'daily' });
@@ -217,18 +273,25 @@ function playBot(seed, maxTicks) {
     const prof = (await post('/api/profile', { playerId: me.playerId, key: me.key })).data;
     check(prof.daily.triesLeft === 0 && prof.achievements.retador, 'perfil con intentos y logros');
     const lbD = await (await fetch(BASE + '/api/leaderboard?region=CO')).json();
-    check(run.score === 0 || (lbD.daily.top[0] && lbD.daily.top[0].name === 'Tester'), 'ranking del reto de hoy');
+    const rkD = await (await fetch(BASE + '/api/ranking?mode=daily&region=CO&me=Tester')).json();
+    check(run.score === 0 || (lbD.daily.top[0] && lbD.daily.top[0].name === 'Tester' && rkD.world.rank === 1 && rkD.country.rank === 1),
+      'ranking del reto de hoy (mundo y país)');
     const pe = (await post('/api/profile', { playerId: me.playerId, key: me.key, region: 'PE' })).data;
     const lbPE = await (await fetch(BASE + '/api/leaderboard?region=PE')).json();
     check(pe.region === 'CO' && !lbPE.regional.some((x) => x.name === 'Tester'), 'el país queda fijo: no se puede saltar a otro ranking');
     const free = (await post('/api/start', { playerId: me.playerId, key: me.key })).data;
-    check(free.seed !== d1.seed, 'la partida libre usa otro mapa');
+    check(free.seed !== d1.seed, 'la partida competitiva usa otro mapa');
 
     const trav = await fetch(BASE + '/..%2Fserver.js');
     check(trav.status === 403 || trav.status === 404, 'no se puede leer server.js desde la web');
+  } catch (e) {
+    console.error(e); fail++;
   } finally {
     srv.kill();
-    fs.rmSync(path.join(dataDir, 'db.json'), { force: true });
+    await new Promise((r) => setTimeout(r, 400));          // dar tiempo a que guarde
+    if (process.env.KEEP_DATA) { try { fs.copyFileSync(path.join(tmpDir, 'db.json'), process.env.KEEP_DATA); } catch {} }
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    if (fail) console.log('--- registro del servidor ---\n' + srvLog.slice(-3000));
   }
   console.log(`\n${pass} OK, ${fail} fallos`);
   process.exit(fail ? 1 : 0);

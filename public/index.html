@@ -20,7 +20,7 @@
       <div class="hud-actions">
         <button id="btnPause" class="chip" aria-label="Pausar (P o Esc)">⏸ <span id="pauseLeft">3</span></button>
         <button id="btnMuteHud" class="chip" aria-label="Activar o silenciar sonido">🔊</button>
-        <span id="hudMode" class="chip chip-static hidden">📅 Reto</span>
+        <span id="hudMode" class="chip chip-static">🏆</span>
       </div>
     </div>
     <div id="powersHud" class="powers-hud" aria-live="polite">
@@ -54,6 +54,30 @@
       </form>
       <p id="regMsg" class="note-line"></p>
       <p class="small" id="regRegion"></p>
+      <button type="button" class="link" id="btnGoRecover">¿Ya tienes cuenta? Entra con tu código</button>
+    </section>
+
+    <!-- Entrar con nombre + código (otro celular o PC) -->
+    <section id="scrRecover" class="sheet hidden">
+      <h2 class="sheet-title">Entrar con tu código</h2>
+      <form id="recForm" class="form-col" autocomplete="off">
+        <input id="recName" maxlength="16" placeholder="Tu nombre de jugador" required>
+        <input id="recCode" maxlength="9" placeholder="Tu código, por ejemplo K7QM-4XPT" required autocapitalize="characters" spellcheck="false">
+        <button type="submit" id="recBtn" class="btn btn-yellow btn-big">Entrar</button>
+      </form>
+      <p id="recMsg" class="note-line"></p>
+      <button type="button" class="link" id="btnRecBack">Volver</button>
+    </section>
+
+    <!-- Código secreto (se muestra al registrarse o al crear uno nuevo) -->
+    <section id="scrCode" class="sheet hidden">
+      <h2 class="sheet-title">Tu código secreto</h2>
+      <p class="small">Con tu nombre y este código entras desde otro celular o PC. Anótalo o tómale una foto: solo se muestra esta vez.</p>
+      <p class="code-box" id="codeBox">XXXX-XXXX</p>
+      <div class="row">
+        <button id="btnCopyCode" class="btn btn-white">📋 Copiar</button>
+        <button id="btnCodeDone" class="btn btn-yellow">Ya lo guardé</button>
+      </div>
     </section>
 
     <!-- Inicio -->
@@ -62,25 +86,31 @@
         <p class="hello-name">Hola, <b id="homeName"></b></p>
         <div class="hello-tags">
           <span class="tag" id="homeRegion"></span>
-          <span class="tag tag-yellow">Tu récord <b id="homeBest">0</b></span>
+          <span class="tag tag-yellow">Competitivo <b id="homeBestComp">0</b></span>
+          <span class="tag tag-green">Libre <b id="homeBestLibre">0</b></span>
         </div>
       </div>
-      <button id="btnPlay" class="btn btn-yellow btn-big">Jugar</button>
-      <button id="btnDaily" class="btn btn-blue btn-daily">
-        <span class="daily-title">📅 Reto del día</span>
-        <span class="daily-sub" id="dailySub">El mismo mapa para todos, 3 intentos al día</span>
-      </button>
 
-      <div class="tabs" role="tablist">
-        <button class="tab active" role="tab" data-tab="global" aria-selected="true">🌍 Mundo</button>
-        <button class="tab" role="tab" data-tab="regional" id="tabRegional" aria-selected="false">📍 Mi país</button>
-        <button class="tab" role="tab" data-tab="daily" aria-selected="false">📅 Hoy</button>
+      <div class="modes">
+        <button id="btnComp" class="btn btn-yellow btn-mode">
+          <span class="mode-title">🏆 Competitivo</span>
+          <span class="mode-sub">Pausas que se ganan jugando. Ranking principal.</span>
+        </button>
+        <button id="btnLibre" class="btn btn-green btn-mode">
+          <span class="mode-title">🎈 Libre</span>
+          <span class="mode-sub">Pausas sin límite, para pasar el rato. Ranking aparte.</span>
+        </button>
+        <button id="btnDaily" class="btn btn-blue btn-mode">
+          <span class="mode-title">📅 Reto del día</span>
+          <span class="mode-sub" id="dailySub">El mismo mapa para todos, 3 intentos al día</span>
+        </button>
       </div>
-      <ol id="lbList" class="board"><li class="empty">Cargando…</li></ol>
 
-      <div class="home-actions">
+      <div class="home-grid">
+        <button id="btnRanking" class="btn btn-white btn-mid">🏆 Ranking</button>
         <button id="btnAch" class="btn btn-white btn-mid">🏅 Logros <span id="achCount">0/14</span></button>
         <button id="btnSkins" class="btn btn-white btn-mid">🎨 Colores</button>
+        <button id="btnAccount" class="btn btn-white btn-mid">👤 Mi cuenta</button>
       </div>
 
       <div class="home-foot">
@@ -92,11 +122,55 @@
             <li>Las cajas y tu propio cuerpo te eliminan.</li>
             <li>Poderes: 🧲 imán atrae comida, 🛡️ escudo rompe una caja, 🐌 lento te frena un rato, ×2 duplica los puntos.</li>
             <li>Si llegas a un borde, sales por el otro lado.</li>
-            <li>P o Esc pausa: 3 pausas por partida, de 60 s cada una.</li>
+            <li>Competitivo: empiezas con 3 pausas y ganas 1 más cada 3 minutos (máximo 10), de 60 s cada una.</li>
+            <li>Libre: pausas sin límite, de hasta 1 hora. Su ranking va aparte.</li>
+            <li>P o Esc pausa el juego.</li>
           </ul>
         </details>
         <button id="btnMuteHome" class="chip" aria-label="Activar o silenciar sonido">🔊</button>
       </div>
+    </section>
+
+    <!-- Ranking -->
+    <section id="scrRanking" class="sheet sheet-xwide hidden">
+      <h2 class="sheet-title">Ranking</h2>
+      <div class="rk-modes" role="tablist">
+        <button class="rk-tab active" role="tab" data-mode="comp" aria-selected="true">🏆 Competitivo</button>
+        <button class="rk-tab" role="tab" data-mode="libre" aria-selected="false">🎈 Libre</button>
+        <button class="rk-tab" role="tab" data-mode="daily" aria-selected="false">📅 Reto de hoy</button>
+      </div>
+      <div class="rk-cols">
+        <div class="rk-col">
+          <h3 class="rk-title">🌍 Mundo</h3>
+          <ol class="board rk-list" id="rkWorld"><li class="empty">Cargando…</li></ol>
+          <p class="rk-me" id="rkWorldMe"></p>
+        </div>
+        <div class="rk-col">
+          <h3 class="rk-title" id="rkCountryTitle">📍 Mi país</h3>
+          <ol class="board rk-list" id="rkCountry"><li class="empty">Cargando…</li></ol>
+          <p class="rk-me" id="rkCountryMe"></p>
+        </div>
+      </div>
+      <button class="btn btn-yellow btn-big btn-back">Volver al inicio</button>
+    </section>
+
+    <!-- Mi cuenta -->
+    <section id="scrAccount" class="sheet hidden">
+      <h2 class="sheet-title">Mi cuenta</h2>
+      <dl class="acc">
+        <div><dt>Nombre</dt><dd id="accName"></dd></div>
+        <div><dt>País</dt><dd id="accRegion"></dd></div>
+        <div><dt>Récord competitivo</dt><dd id="accComp">0</dd></div>
+        <div><dt>Récord libre</dt><dd id="accLibre">0</dd></div>
+        <div><dt>Partidas jugadas</dt><dd id="accGames">0</dd></div>
+      </dl>
+      <h3 class="acc-h">Código para entrar desde otro equipo</h3>
+      <p class="small" id="accCodeInfo"></p>
+      <div class="row">
+        <button id="btnNewCode" class="btn btn-white">Crear código</button>
+        <button id="btnLogout" class="btn btn-white">Cerrar sesión aquí</button>
+      </div>
+      <button class="btn btn-yellow btn-big btn-back">Volver al inicio</button>
     </section>
 
     <!-- Logros -->
@@ -130,7 +204,7 @@
 
     <!-- Fin de partida -->
     <section id="scrOver" class="sheet hidden">
-      <p id="overMode" class="mode-tag hidden">📅 Reto del día</p>
+      <p id="overMode" class="mode-tag">🏆 Competitivo</p>
       <div id="overStamp" class="stamp">¡Chocaste!</div>
       <p class="big-score"><b id="overScore">0</b><span>puntos</span></p>
 
@@ -155,6 +229,7 @@
         <button id="btnAgain" class="btn btn-yellow btn-big">Jugar otra vez</button>
         <button id="btnHome" class="btn btn-white btn-big">Inicio</button>
       </div>
+      <button type="button" class="link" id="btnOverRanking">Ver ranking</button>
     </section>
   </div>
 

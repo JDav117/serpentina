@@ -28,7 +28,22 @@
     SLOW_EXTRA_MS: 40,
     DOUBLE_TICKS: 110, // x2: puntos dobles durante N pasos
     MAX_TICKS: 400000, // límite de seguridad (~6+ horas)
+    // Pausas: 3 al empezar + 1 extra cada 3 minutos de juego (máximo 10), de 60 s cada una
+    PAUSES_START: 3,
+    PAUSE_EVERY_MS: 180000,
+    PAUSES_MAX: 10,
+    PAUSE_MAX_MS: 60000,
   });
+
+  // Cuántas pausas tienes ganadas tras jugar "ms" milisegundos (tiempo de juego)
+  function pausesAllowed(ms) {
+    return Math.min(CONFIG.PAUSES_MAX, CONFIG.PAUSES_START + Math.floor(ms / CONFIG.PAUSE_EVERY_MS));
+  }
+  // La pausa número k (desde 0) solo vale si ya estaba ganada en ese momento
+  function validPauses(pauseMs) {
+    if (!Array.isArray(pauseMs) || pauseMs.length > CONFIG.PAUSES_MAX) return false;
+    return pauseMs.every((ms, k) => typeof ms === 'number' && k < pausesAllowed(ms));
+  }
 
   const EMPTY = 0, SNAKE = 1, ROCK = 2, FOOD = 3, GOLD = 4;
   const MAGNET = 5, SHIELD = 6, SLOW = 7, DOUBLE = 8;
@@ -228,7 +243,7 @@
    * inputs: [[tick, dir], ...] — dirección aplicada ANTES del paso "tick".
    * ticks: número total de pasos jugados.
    */
-  function replay(seed, inputs, ticks) {
+  function replay(seed, inputs, ticks, marks) {
     if (!Number.isInteger(ticks) || ticks < 1 || ticks > CONFIG.MAX_TICKS) {
       return { ok: false, error: 'ticks inválidos' };
     }
@@ -236,7 +251,12 @@
 
     const s = createGame(seed);
     let k = 0, prevTick = -1;
+    // marks: pasos en los que hubo pausa -> guardamos el tiempo de juego de cada una
+    const markList = Array.isArray(marks) ? marks : [];
+    const markMs = [];
+    let m = 0;
     for (let t = 0; t < ticks; t++) {
+      while (m < markList.length && markList[m] === t) { markMs.push(s.elapsedMs); m++; }
       if (!s.alive) return { ok: false, error: 'la serpiente ya estaba muerta' };
       if (k < inputs.length && inputs[k][0] === t) {
         const [it, d] = inputs[k];
@@ -247,6 +267,7 @@
       step(s);
     }
     if (k !== inputs.length) return { ok: false, error: 'inputs sobrantes' };
+    while (m < markList.length && markList[m] === ticks) { markMs.push(s.elapsedMs); m++; }
     return {
       ok: true,
       score: s.score,
@@ -256,9 +277,10 @@
       powers: s.powers,
       alive: s.alive,
       minDurationMs: s.elapsedMs,
+      markMs,
     };
   }
 
   return { CONFIG, EMPTY, SNAKE, ROCK, FOOD, GOLD, MAGNET, SHIELD, SLOW, DOUBLE, isPower, DX, DY,
-           createGame, step, setDir, tickMs, baseTickMs, headXY, replay };
+           createGame, step, setDir, tickMs, baseTickMs, headXY, replay, pausesAllowed, validPauses };
 });
