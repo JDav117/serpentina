@@ -17,6 +17,8 @@
  *  7. Límite de peticiones por IP y tamaño máximo de datos.
  *
  * Datos: lib/store.js (MongoDB en internet, archivo data/db.json en tu PC).
+ * Fase 2: lib/admin.js (panel), lib/social.js (semana, perfil, amigos, retos), lib/clanes.js,
+ *         lib/nombres.js (filtro de groserías).
  */
 'use strict';
 const http = require('http');
@@ -26,6 +28,10 @@ const crypto = require('crypto');
 const Core = require('./shared/snake-core.js');
 const Meta = require('./shared/meta.js');
 const { createStore, emptyBest } = require('./lib/store.js');
+const { revisarNombre } = require('./lib/nombres.js');
+const { createAdmin } = require('./lib/admin.js');
+const { createSocial } = require('./lib/social.js');
+const { createClans } = require('./lib/clanes.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 const TRUST_PROXY = process.env.TRUST_PROXY === '1'; // poner en 1 en Render
@@ -66,7 +72,11 @@ function cleanName(name) {
   return n;
 }
 const cleanRegion = (r) => ((typeof r === 'string' && /^[A-Z]{2}$/.test(r)) ? r : 'XX');
-const cleanMode = (m) => (m === 'libre' ? 'libre' : m === 'daily' ? 'daily' : 'comp'); // "free" (versión vieja) = comp
+const cleanMode = (m) => (['libre', 'daily', 'duel'].includes(m) ? m : 'comp');   // "free" (versión vieja) = comp
+const cleanRankMode = (m) => (['libre', 'daily', 'week'].includes(m) ? m : 'comp');
+// Reglas de pausa: el modo libre es el único con pausas ilimitadas
+const isLibre = (m) => m === 'libre';
+const START_TIME = Date.now();
 
 async function authPlayer(playerId, key) {
   if (typeof playerId !== 'string' || typeof key !== 'string') return null;
@@ -115,10 +125,16 @@ async function profileOf(p) {
   const day = dayKey();
   const e = await store.dailyGet(day, p._id);
   const best = p.best || emptyBest();
+  const wk = await social.weekEntry(p._id);
+  const clan = await clans.clanBrief(p);
+  const clanRequests = clan && clan.role !== 'member' ? await store.col('solicitudes').count({ clanId: clan.id }) : 0;
   return {
     name: p.name, region: p.region || 'XX', games: p.games || 0,
     best: { comp: best.comp.score, libre: best.libre.score },
     achievements: p.achievements || {}, hasRecovery: !!p.recovery,
+    week: { best: wk ? wk.best : 0, nextInMs: social.msToNextWeek() },
+    clan, badges: { ...(await social.badges(p._id)), clanRequests },
+    duels: { wins: p.duelWins || 0, losses: p.duelLosses || 0 },
     daily: { day, tries: e ? e.tries : 0, triesLeft: DAILY_TRIES - (e ? e.tries : 0), best: e ? e.best : 0,
       nextInMs: msToNextDay() },
   };
@@ -163,9 +179,16 @@ const SEC_HEADERS = {
   'Content-Security-Policy':
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'",
 };
-function send(res, status, obj) {
-  res.writeHead(status, { ...SEC_HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+function send(res, status, obj, extra = {}) {
+  res.writeHead(status, { ...SEC_HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra });
   res.end(JSON.stringify(obj));
+}
+function readCookie(req, name) {
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+  }
+  return null;
 }
 function readJson(req) {
   return new Promise((resolve, reject) => {
@@ -183,10 +206,66 @@ function readJson(req) {
   });
 }
 
+// ---------- Fase 2: amigos, retos, clanes y panel de administración ----------
+const social = createSocial({ store, send, cleanName });
+const clans = createClans({ store, social });
+
+async function deletePlayer(p) {
+  if (p.clan) {
+    const c = await store.col('clanes').get(p.clan.id);
+    if (c) await clans.removeMember(c, p._id);
+  }
+  await store.deletePlayerData(p._id);
+}
+
+const admin = createAdmin({ store, send, rateLimit, clientIp, readCookie, hooks: {
+  liveInfo: () => ({ openGames: sessions.size, uptimeMin: Math.round((Date.now() - START_TIME) / 60000),
+    store: store.name, memoryMb: Math.round(process.memoryUsage().rss / 1048576) }),
+  adminPlayerView: (p) => ({ id: p._id, name: p.name, region: p.region || 'XX', games: p.games || 0,
+    comp: p.best ? p.best.comp.score : 0, libre: p.best ? p.best.libre.score : 0, createdAt: p.createdAt || 0,
+    hasRecovery: !!p.recovery, devices: (p.keyHashes || []).length, clanRole: p.clan ? p.clan.role : null }),
+  async playerAction(action, p, body) {
+    if (action === 'rename') {
+      const name = cleanName(body.name);
+      if (!name) return { error: 'Nombre: 3 a 16 letras, números, espacio, _ o -' };
+      const other = await store.getPlayerByName(name);
+      if (other && other._id !== p._id) return { error: 'Ese nombre ya lo tiene otro jugador' };
+      await store.updatePlayer(p._id, { name, nameLower: name.toLowerCase() });
+      await store.col('retos').updateMany({ pid: p._id }, { $set: { name } });
+      await store.col('solicitudes').updateMany({ pid: p._id }, { $set: { name } });
+      await social.renameSnapshots(p._id, name);
+      return { detail: name };
+    }
+    if (action === 'reset') {
+      await store.updatePlayer(p._id, { best: emptyBest() });
+      await store.col('retos').updateMany({ pid: p._id }, { $set: { best: 0, len: 0 } });
+      await store.col('semanas').removeMany({ pid: p._id });
+      return { detail: 'récords en 0' };
+    }
+    if (action === 'logout') {
+      await store.updatePlayer(p._id, { keyHashes: [] });
+      return { detail: 'sesión cerrada en todos sus equipos' };
+    }
+    if (action === 'delete') {
+      if (String(body.confirm || '').trim().toLowerCase() !== p.nameLower) return { error: 'Escribe el nombre exacto para confirmar' };
+      await deletePlayer(p);
+      return { detail: 'cuenta borrada' };
+    }
+    return { error: 'Acción desconocida' };
+  },
+  clanAction: (action, c, body) => clans.adminAction(action, c, body),
+} });
+
 // Ranking de un modo: Mundo y País, Top 50 y el puesto del jugador "me" (por nombre)
 async function rankingOf(mode, region, meName) {
   const day = dayKey();
   const meP = meName ? await store.getPlayerByName(meName) : null;
+  if (mode === 'week') {
+    const meE = meP ? await social.weekEntry(meP._id) : null;
+    return { mode, region, week: social.weekKey(), nextInMs: social.msToNextWeek(),
+      world: await social.weekRanking(null, RANK_LIMIT, meE),
+      country: region !== 'XX' ? await social.weekRanking(region, RANK_LIMIT, meE) : { top: [], total: 0, rank: null, myScore: 0 } };
+  }
   if (mode === 'daily') {
     const meE = meP ? await store.dailyGet(day, meP._id) : null;
     const [wTop, wInfo] = [await store.dailyRanking(day, null, RANK_LIMIT), await store.dailyRankInfo(day, null, meE)];
@@ -210,10 +289,15 @@ async function handleApi(req, res, url) {
 
   if (req.method === 'GET' && url.pathname === '/api/ranking') {
     if (!rateLimit(ip, 'rank', 120, 60000)) return send(res, 429, { error: 'Demasiadas peticiones' });
-    const mode = cleanMode(url.searchParams.get('mode'));
+    const mode = cleanRankMode(url.searchParams.get('mode'));
     const region = cleanRegion(url.searchParams.get('region') || '');
     const me = cleanName(url.searchParams.get('me') || '');
     return send(res, 200, await rankingOf(mode, region, me));
+  }
+
+  // Para mantener el servidor despierto (lo llama una tarea programada)
+  if ((req.method === 'GET' || req.method === 'HEAD') && url.pathname === '/api/ping') {
+    return send(res, 200, { ok: true, at: Date.now() });
   }
 
   // Compatibilidad con la versión anterior del navegador
@@ -241,6 +325,8 @@ async function handleApi(req, res, url) {
     if (!rateLimit(ip, 'reg', 8, 3600000)) return send(res, 429, { error: 'Demasiados registros, espera un rato' });
     const name = cleanName(body.name);
     if (!name) return send(res, 400, { error: 'Nombre: 3 a 16 letras, números, espacio, _ o -' });
+    const bad = revisarNombre(name);
+    if (bad) return send(res, 400, { error: bad });
     const playerId = crypto.randomBytes(16).toString('hex');
     const key = crypto.randomBytes(32).toString('hex');
     const recovery = newRecoveryCode();
@@ -258,6 +344,8 @@ async function handleApi(req, res, url) {
     if (!rateLimit(ip, 'chk', 60, 60000)) return send(res, 429, { error: 'Demasiadas peticiones' });
     const name = cleanName(body.name);
     if (!name) return send(res, 200, { ok: false, reason: 'formato' });
+    const bad = revisarNombre(name);
+    if (bad) return send(res, 200, { ok: false, reason: 'filtro', message: bad });
     return send(res, 200, { ok: !(await store.getPlayerByName(name)) });
   }
 
@@ -281,10 +369,15 @@ async function handleApi(req, res, url) {
     return send(res, 200, { playerId: p._id, key, name: p.name, region: p.region });
   }
 
+  // Panel de administración (tiene su propia identificación)
+  if (await admin.handle(req, res, url, body)) return;
+
   // A partir de aquí hace falta estar identificado
-  const needsAuth = ['/api/profile', '/api/recovery/new', '/api/logout', '/api/start', '/api/finish'];
-  if (!needsAuth.includes(url.pathname)) return send(res, 404, { error: 'No encontrado' });
-  const lim = { '/api/start': 40, '/api/finish': 40 }[url.pathname] || 60;
+  const needsAuth = ['/api/profile', '/api/recovery/new', '/api/logout', '/api/start', '/api/finish',
+    '/api/account/delete', '/api/player'];
+  const social2 = /^\/api\/(friends|duel|clan)(\/[a-z-]+)?$/.test(url.pathname);
+  if (!needsAuth.includes(url.pathname) && !social2) return send(res, 404, { error: 'No encontrado' });
+  const lim = { '/api/start': 40, '/api/finish': 40 }[url.pathname] || (social2 ? 90 : 60);
   if (!rateLimit(ip, url.pathname, lim, 60000)) return send(res, 429, { error: 'Demasiadas peticiones' });
   const player = await authPlayer(body.playerId, body.key);
   if (!player) return send(res, 401, { error: 'Jugador no válido' });
@@ -301,6 +394,24 @@ async function handleApi(req, res, url) {
     return send(res, 200, { recovery });
   }
 
+  // Perfil público, amigos, retos y clanes
+  const extra = { clanBrief: clans.clanBrief, compRank: async (p) => (await store.rankInfo('comp', null, p)).rank };
+  if (url.pathname === '/api/player' || social2) {
+    if (/^\/api\/(friends\/add|duel\/create|clan\/(create|join))$/.test(url.pathname) &&
+        !rateLimit(ip, 'social-write', 30, 10 * 60000)) return send(res, 429, { error: 'Vas muy rápido. Espera un momento.' });
+    const out = (await social.handle(url, body, player, extra)) || (await clans.handle(url, body, player));
+    return out ? send(res, out[0], out[1]) : send(res, 404, { error: 'No encontrado' });
+  }
+
+  // Borrar mi cuenta (pide escribir el nombre para confirmar)
+  if (url.pathname === '/api/account/delete') {
+    if (String(body.confirm || '').trim().toLowerCase() !== player.nameLower) {
+      return send(res, 400, { error: 'Escribe tu nombre exacto para confirmar.' });
+    }
+    await deletePlayer(player);
+    return send(res, 200, { ok: true });
+  }
+
   // Cerrar sesión en este equipo (su clave deja de servir)
   if (url.pathname === '/api/logout') {
     await store.removeKeyHash(player._id, sha256(body.key));
@@ -315,8 +426,12 @@ async function handleApi(req, res, url) {
       for (const [id, s] of sessions) if (s.playerId === player._id) { sessions.delete(id); break; }
     }
     const mode = cleanMode(body.mode);
-    let seed, day = null, triesLeft = null;
-    if (mode === 'daily') {
+    let seed, day = null, triesLeft = null, duel = null;
+    if (mode === 'duel') {
+      const d = await social.duelStart(player, body.duelId);
+      if (d.error) return send(res, 403, { error: d.error });
+      seed = d.seed; duel = { id: body.duelId, side: d.side };
+    } else if (mode === 'daily') {
       day = dayKey();
       const t = await store.dailyTry(day, player, DAILY_TRIES);   // el intento cuenta aunque abandones
       if (!t.ok) return send(res, 403, { error: 'Ya usaste tus 3 intentos del reto de hoy. Vuelve mañana.' });
@@ -327,8 +442,8 @@ async function handleApi(req, res, url) {
       seed = crypto.randomBytes(4).readUInt32BE(0);
     }
     const sessionId = crypto.randomBytes(16).toString('hex');
-    sessions.set(sessionId, { playerId: player._id, seed, startedAt: Date.now(), mode, day });
-    return send(res, 200, { sessionId, seed, mode, day, triesLeft });
+    sessions.set(sessionId, { playerId: player._id, seed, startedAt: Date.now(), mode, day, duel });
+    return send(res, 200, { sessionId, seed, mode, day, triesLeft, duelId: duel ? duel.id : null });
   }
 
   // Terminar partida → el servidor la repite y calcula el puntaje
@@ -347,7 +462,7 @@ async function handleApi(req, res, url) {
       }
     }
     const pauses = body.pauses === undefined ? [] : body.pauses;
-    const maxPauses = mode === 'libre' ? LIBRE_MAX_PAUSES : Core.CONFIG.PAUSES_MAX;
+    const maxPauses = isLibre(mode) ? LIBRE_MAX_PAUSES : Core.CONFIG.PAUSES_MAX;
     if (!Array.isArray(pauses) || pauses.length > maxPauses) return send(res, 400, { error: 'Pausas inválidas' });
     let prevP = -1;
     for (const t of pauses) {
@@ -360,7 +475,7 @@ async function handleApi(req, res, url) {
       console.warn(`[rechazado] ${player.name} ip=${ip}: ${r.error}`);
       return send(res, 400, { error: 'Partida no válida' });
     }
-    if (mode !== 'libre' && !Core.validPauses(r.markMs)) {
+    if (!isLibre(mode) && !Core.validPauses(r.markMs)) {
       console.warn(`[rechazado] ${player.name} ip=${ip}: pausas no ganadas`);
       return send(res, 400, { error: 'Partida no válida (pausas)' });
     }
@@ -369,7 +484,7 @@ async function handleApi(req, res, url) {
       console.warn(`[rechazado] ${player.name} ip=${ip}: demasiado rápida (${elapsed} < ${r.minDurationMs})`);
       return send(res, 400, { error: 'Partida no válida (tiempo)' });
     }
-    const perPause = (mode === 'libre' ? LIBRE_PAUSE_MAX_MS : Core.CONFIG.PAUSE_MAX_MS) + RESUME_COUNTDOWN_MS;
+    const perPause = (isLibre(mode) ? LIBRE_PAUSE_MAX_MS : Core.CONFIG.PAUSE_MAX_MS) + RESUME_COUNTDOWN_MS;
     if (elapsed > r.minDurationMs * SLOW_TOLERANCE + SLOW_MARGIN_MS + pauses.length * perPause) {
       console.warn(`[rechazado] ${player.name} ip=${ip}: demasiado lenta (${elapsed} > ${r.minDurationMs})`);
       return send(res, 400, { error: 'Partida no válida (tiempo)' });
@@ -377,8 +492,11 @@ async function handleApi(req, res, url) {
 
     const now = Date.now();
     const games = (player.games || 0) + 1;
-    let prevBest, best, record = false, daily = null, ranks;
-    if (mode === 'daily') {
+    let prevBest, best, record = false, daily = null, ranks = null, duel = null, week = null;
+    if (mode === 'duel') {
+      duel = await social.duelFinish(sess.duel.id, sess.duel.side, player, r.score);
+      prevBest = best = r.score;
+    } else if (mode === 'daily') {
       const e = await store.dailyGet(sess.day, player._id);
       prevBest = e ? e.best : 0;
       record = r.score > 0 && await store.dailySetBestIfHigher(sess.day, player._id, r.score, r.length, now);
@@ -396,6 +514,13 @@ async function handleApi(req, res, url) {
       const w = await store.rankInfo(mode, null, player);
       const c = player.region !== 'XX' ? await store.rankInfo(mode, player.region, player) : { rank: null, total: 0 };
       ranks = { world: w.rank, worldTotal: w.total, country: c.rank, countryTotal: c.total };
+      if (mode === 'comp') {
+        const prevWeek = await social.weekEntry(player._id);
+        const weekRecord = await social.recordWeek(player, r.score, r.length, now);
+        const e = await social.weekEntry(player._id);
+        week = { best: e ? e.best : 0, record: weekRecord && (!prevWeek || r.score > prevWeek.best) };
+        if (Math.random() < 0.02) social.pruneWeeks().catch(() => {});
+      }
     }
 
     // Logros (con los datos que el servidor mismo calculó)
@@ -410,7 +535,7 @@ async function handleApi(req, res, url) {
 
     return send(res, 200, {
       mode, score: r.score, length: r.length, eaten: r.eaten, golds: r.golds, powers: r.powers || 0, ticks,
-      best, prevBest, record, ranks, daily, newAchievements: newAch,
+      best, prevBest, record, ranks, daily, duel, week, newAchievements: newAch,
     });
   }
 
@@ -428,7 +553,8 @@ function serveStatic(req, res, url) {
   else if (url.pathname === '/meta.js') file = path.join(__dirname, 'shared', 'meta.js');
   else {
     let rel;
-    try { rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, ''); }
+    const alias = { '/': 'index.html', '/admin': 'admin.html', '/privacidad': 'privacidad.html' };
+    try { rel = alias[url.pathname] || decodeURIComponent(url.pathname).replace(/^\/+/, ''); }
     catch { res.writeHead(400, SEC_HEADERS); return res.end(); }
     file = path.normalize(path.join(PUBLIC_DIR, rel));
     if (!file.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(403, SEC_HEADERS); return res.end(); }

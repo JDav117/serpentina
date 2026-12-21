@@ -1,3 +1,10 @@
+Twemoji Country Flags (twemoji-country-flags.woff2)
+Banderas de Twemoji (https://github.com/twitter/twemoji), Copyright Twitter, Inc. y otros colaboradores,
+usadas bajo Creative Commons Attribution 4.0 (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+Fuente armada por TalkJS (paquete country-flag-emoji-polyfill, MIT). Sin cambios.
+
+===========================================================
+
 Bagel Fat One — SIL Open Font License 1.1
 Copyright 2022 The Bagel Fat Project Authors (https://github.com/JAMO-TYPEFACE/BagelFat)
 

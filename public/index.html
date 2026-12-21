@@ -108,6 +108,8 @@
 
       <div class="home-grid">
         <button id="btnRanking" class="btn btn-white btn-mid">🏆 Ranking</button>
+        <button id="btnFriends" class="btn btn-white btn-mid">👥 Amigos <i class="badge hidden" id="badgeFriends">0</i></button>
+        <button id="btnClan" class="btn btn-white btn-mid">🛡️ <span id="clanBtnText">Clan</span> <i class="badge hidden" id="badgeClan">0</i></button>
         <button id="btnAch" class="btn btn-white btn-mid">🏅 Logros <span id="achCount">0/14</span></button>
         <button id="btnSkins" class="btn btn-white btn-mid">🎨 Colores</button>
         <button id="btnAccount" class="btn btn-white btn-mid">👤 Mi cuenta</button>
@@ -129,6 +131,7 @@
         </details>
         <button id="btnMuteHome" class="chip" aria-label="Activar o silenciar sonido">🔊</button>
       </div>
+      <a class="foot-link" href="/privacidad">Privacidad y créditos</a>
     </section>
 
     <!-- Ranking -->
@@ -137,8 +140,10 @@
       <div class="rk-modes" role="tablist">
         <button class="rk-tab active" role="tab" data-mode="comp" aria-selected="true">🏆 Competitivo</button>
         <button class="rk-tab" role="tab" data-mode="libre" aria-selected="false">🎈 Libre</button>
+        <button class="rk-tab" role="tab" data-mode="week" aria-selected="false">📆 Semana</button>
         <button class="rk-tab" role="tab" data-mode="daily" aria-selected="false">📅 Reto de hoy</button>
       </div>
+      <p class="small rk-note" id="rkNote"></p>
       <div class="rk-cols">
         <div class="rk-col">
           <h3 class="rk-title">🌍 Mundo</h3>
@@ -170,7 +175,107 @@
         <button id="btnNewCode" class="btn btn-white">Crear código</button>
         <button id="btnLogout" class="btn btn-white">Cerrar sesión aquí</button>
       </div>
+      <details class="danger">
+        <summary>Borrar mi cuenta</summary>
+        <p class="small">Se borran tu nombre, récords, logros, amigos y retos. No se puede deshacer.</p>
+        <form id="delForm" class="form-col" autocomplete="off">
+          <input id="delName" maxlength="16" placeholder="Escribe tu nombre para confirmar" required>
+          <button type="submit" class="btn btn-red">Borrar todo</button>
+        </form>
+        <p id="delMsg" class="note-line"></p>
+      </details>
       <button class="btn btn-yellow btn-big btn-back">Volver al inicio</button>
+    </section>
+
+    <!-- Perfil de un jugador -->
+    <section id="scrProfile" class="sheet hidden">
+      <p class="pf-flag" id="pfFlag"></p>
+      <h2 class="sheet-title pf-name" id="pfName"></h2>
+      <p class="pf-clan hidden" id="pfClan"></p>
+      <dl class="acc" id="pfStats"></dl>
+      <p class="acc-h">Logros</p>
+      <p class="pf-ach" id="pfAch"></p>
+      <div class="row" id="pfActions"></div>
+      <p class="note-line" id="pfMsg"></p>
+      <button class="btn btn-yellow btn-big" id="pfBack">Volver</button>
+    </section>
+
+    <!-- Amigos y retos -->
+    <section id="scrFriends" class="sheet sheet-wide hidden">
+      <h2 class="sheet-title">Amigos</h2>
+      <form id="frForm" class="inline-form" autocomplete="off">
+        <input id="frName" maxlength="16" placeholder="Nombre de tu amigo" required>
+        <button type="submit" class="btn btn-yellow">Agregar</button>
+      </form>
+      <p class="note-line" id="frMsg"></p>
+      <div class="rk-modes" role="tablist">
+        <button class="rk-tab fr-tab active" data-tab="list">👥 Amigos <i class="badge hidden" id="frCount"></i></button>
+        <button class="rk-tab fr-tab" data-tab="duels">⚔️ Retos <i class="badge hidden" id="frDuelCount"></i></button>
+        <button class="rk-tab fr-tab" data-tab="requests">📨 Solicitudes <i class="badge hidden" id="frReqCount"></i></button>
+      </div>
+      <div id="frBody" class="fr-body"></div>
+      <button class="btn btn-yellow btn-big btn-back">Volver al inicio</button>
+    </section>
+
+    <!-- Mi clan / buscar clan -->
+    <section id="scrClan" class="sheet sheet-wide hidden">
+      <h2 class="sheet-title" id="clTitle">Clanes</h2>
+      <div id="clBody"></div>
+      <p class="note-line" id="clMsg"></p>
+      <button class="btn btn-yellow btn-big btn-back">Volver al inicio</button>
+    </section>
+
+    <!-- Ver otro clan -->
+    <section id="scrClanView" class="sheet sheet-wide hidden">
+      <div id="cvBody"></div>
+      <p class="note-line" id="cvMsg"></p>
+      <button class="btn btn-yellow btn-big" id="cvBack">Volver</button>
+    </section>
+
+    <!-- Crear o editar clan -->
+    <section id="scrClanEdit" class="sheet sheet-wide hidden">
+      <h2 class="sheet-title" id="ceTitle">Crear clan</h2>
+      <form id="ceForm" class="form-col" autocomplete="off">
+        <label class="lbl" id="ceNameLbl">Nombre del clan
+          <input id="ceName" maxlength="20" placeholder="Ej: Los Cuyes de Mocoa">
+        </label>
+        <div class="ce-emblem">
+          <div class="emblem emblem-big" id="cePreview"></div>
+          <div class="ce-pick">
+            <p class="lbl">Forma</p><div class="pick-row" id="ceShapes"></div>
+            <p class="lbl">Color</p><div class="pick-row" id="ceColors"></div>
+            <p class="lbl">Dibujo</p><div class="pick-row" id="ceIcons"></div>
+          </div>
+        </div>
+        <label class="lbl">Descripción (opcional)
+          <input id="ceDesc" maxlength="120" placeholder="Ej: Jugamos todas las noches">
+        </label>
+        <p class="lbl">¿Quién puede entrar?</p>
+        <div class="pick-row" id="ceTypes">
+          <button type="button" class="chip pick" data-v="open">🚪 Abierto</button>
+          <button type="button" class="chip pick" data-v="request">✋ Con solicitud</button>
+          <button type="button" class="chip pick" data-v="closed">🔒 Cerrado</button>
+        </div>
+        <label class="lbl">Récord competitivo mínimo para entrar
+          <select id="ceMin">
+            <option value="0">Cualquiera</option><option value="100">100</option><option value="300">300</option>
+            <option value="500">500</option><option value="1000">1.000</option><option value="2000">2.000</option>
+            <option value="5000">5.000</option>
+          </select>
+        </label>
+        <button type="submit" class="btn btn-yellow btn-big" id="ceSave">Crear clan</button>
+      </form>
+      <p class="note-line" id="ceMsg"></p>
+      <button type="button" class="link" id="ceBack">Cancelar</button>
+    </section>
+
+    <!-- Ranking de clanes -->
+    <section id="scrClanRank" class="sheet sheet-wide hidden">
+      <h2 class="sheet-title">Ranking de clanes</h2>
+      <p class="small" id="crNote"></p>
+      <ol class="board rk-list clan-board" id="crList"><li class="empty">Cargando…</li></ol>
+      <p class="rk-me" id="crMe"></p>
+      <button class="btn btn-yellow btn-big" id="crBack">Volver</button>
     </section>
 
     <!-- Logros -->
@@ -229,12 +334,17 @@
         <button id="btnAgain" class="btn btn-yellow btn-big">Jugar otra vez</button>
         <button id="btnHome" class="btn btn-white btn-big">Inicio</button>
       </div>
-      <button type="button" class="link" id="btnOverRanking">Ver ranking</button>
+      <div class="row row-links">
+        <button type="button" class="link" id="btnOverRanking">Ver ranking</button>
+        <button type="button" class="link hidden" id="btnShare">📤 Compartir</button>
+      </div>
     </section>
   </div>
 
   <script src="/snake-core.js"></script>
   <script src="/meta.js"></script>
   <script src="/client.js"></script>
+  <script src="/social.js"></script>
+  <script src="/clan.js"></script>
 </body>
 </html>

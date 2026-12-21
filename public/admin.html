@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Panel · Serpentina</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="page">
+  <!-- Entrar -->
+  <main id="adLogin" class="sheet hidden">
+    <h1 class="sheet-title">Panel de administración</h1>
+    <form id="adForm" class="form-col" autocomplete="off">
+      <label class="lbl">Contraseña
+        <input id="adPass" type="password" autocomplete="current-password" required>
+      </label>
+      <label class="lbl">Código de Google Authenticator
+        <input id="adCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required>
+      </label>
+      <button type="submit" class="btn btn-yellow btn-big" id="adBtn">Entrar</button>
+    </form>
+    <p class="note-line" id="adMsg"></p>
+    <p class="small">La sesión se cierra sola tras 20 minutos sin uso. Con 5 intentos fallidos el panel se bloquea 15 minutos.</p>
+  </main>
+
+  <!-- Apagado -->
+  <main id="adOff" class="sheet hidden">
+    <h1 class="sheet-title">Panel apagado</h1>
+    <p class="small" id="adOffMsg">Falta configurar ADMIN_PASSWORD y ADMIN_TOTP_SECRET en Render (Environment).</p>
+  </main>
+
+  <!-- Panel -->
+  <main id="adPanel" class="sheet sheet-admin hidden">
+    <div class="ad-top">
+      <h1 class="sheet-title">Panel de Serpentina</h1>
+      <div class="ad-top-btns">
+        <button class="chip" id="adLogout">Cerrar sesión</button>
+        <button class="chip" id="adLogoutAll">Cerrar en todos lados</button>
+      </div>
+    </div>
+    <div class="rk-modes" role="tablist">
+      <button class="rk-tab ad-tab active" data-tab="stats">📊 Resumen</button>
+      <button class="rk-tab ad-tab" data-tab="players">👤 Jugadores</button>
+      <button class="rk-tab ad-tab" data-tab="clans">🛡️ Clanes</button>
+      <button class="rk-tab ad-tab" data-tab="audit">📜 Registro</button>
+    </div>
+    <p class="note-line" id="adPanelMsg"></p>
+
+    <section id="tabStats" class="ad-sec">
+      <div class="ad-cards" id="adCards"></div>
+      <h2 class="acc-h">Partidas por día (últimos 14 días)</h2>
+      <div class="ad-chart" id="adChart" role="img" aria-label="Partidas por día"></div>
+      <details class="ad-table"><summary>Ver como tabla</summary><table id="adDayTable"></table></details>
+      <div class="ad-two">
+        <div><h2 class="acc-h">Partidas por modo</h2><table id="adModes"></table></div>
+        <div><h2 class="acc-h">Jugadores por país</h2><table id="adCountries"></table></div>
+      </div>
+      <p class="small" id="adNote"></p>
+    </section>
+
+    <section id="tabPlayers" class="ad-sec hidden">
+      <form id="adPSearch" class="inline-form" autocomplete="off">
+        <input id="adPQ" maxlength="16" placeholder="Buscar por nombre (vacío = los más nuevos)">
+        <button class="btn btn-white" type="submit">Buscar</button>
+      </form>
+      <div class="ad-scroll"><table id="adPlayers" class="ad-list"></table></div>
+    </section>
+
+    <section id="tabClans" class="ad-sec hidden">
+      <form id="adCSearch" class="inline-form" autocomplete="off">
+        <input id="adCQ" maxlength="20" placeholder="Buscar clan (vacío = los más grandes)">
+        <button class="btn btn-white" type="submit">Buscar</button>
+      </form>
+      <div class="ad-scroll"><table id="adClans" class="ad-list"></table></div>
+    </section>
+
+    <section id="tabAudit" class="ad-sec hidden">
+      <p class="small">Lo último que pasó en el panel: entradas, intentos fallidos y cambios.</p>
+      <div class="ad-scroll"><table id="adAudit" class="ad-list"></table></div>
+    </section>
+  </main>
+  <div id="toast" class="hidden" role="status"></div>
+  <script src="/admin.js"></script>
+</body>
+</html>

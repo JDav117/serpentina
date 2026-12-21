@@ -57,6 +57,135 @@ function playBot(seed, maxTicks) {
   return { inputs, ticks: g.tick, score: g.score, ms: g.elapsedMs, alive: g.alive, powers: g.powers };
 }
 
+// Juega una partida corta de verdad (esperando el tiempo real) y la termina
+async function playAndFinish(pl, start) {
+  const s = await post('/api/start', { playerId: pl.playerId, key: pl.key, ...start });
+  if (s.status !== 200) return s;
+  const run = playBot(s.data.seed, 50);
+  await sleep(run.ms + 200);
+  const r = await post('/api/finish', { playerId: pl.playerId, key: pl.key, sessionId: s.data.sessionId, inputs: run.inputs, ticks: run.ticks });
+  return { ...r, seed: s.data.seed, run };
+}
+
+async function fase2(me, rival, ADMIN) {
+  const auth = (p) => ({ playerId: p.playerId, key: p.key });
+
+  console.log('Nombres:');
+  check((await post('/api/register', { name: 'Hijueputa', region: 'CO' })).status === 400, 'nombre grosero rechazado al registrarse');
+  const cn = (await post('/api/check-name', { name: 'P3nd3j0' })).data;
+  check(cn.ok === false && cn.reason === 'filtro', 'check-name avisa groserías escritas con números');
+  check((await post('/api/register', { name: 'Admin', region: 'CO' })).status === 400, 'nombres reservados (Admin) rechazados');
+  check((await post('/api/check-name', { name: 'Calculo' })).data.ok === true, 'no bloquea nombres sanos que contienen letras parecidas');
+
+  console.log('Semana:');
+  const wk = await (await fetch(BASE + '/api/ranking?mode=week&region=CO&me=Tester')).json();
+  const myBest = (await post('/api/profile', auth(me))).data.week.best;
+  check(wk.mode === 'week' && /^\d{4}-\d{2}-\d{2}$/.test(wk.week) && wk.nextInMs > 0, 'ranking semanal con fecha del lunes');
+  check(myBest === 0 || (wk.world.rank === 1 && wk.world.top[0].score === myBest), `tu mejor puntaje de la semana cuenta (${myBest})`);
+
+  console.log('Amigos:');
+  const amiga = (await post('/api/register', { name: 'Amiga', region: 'CO' })).data;
+  let r = await post('/api/friends/add', { ...auth(me), name: 'amiga' });
+  check(r.data.status === 'sent', 'enviar solicitud de amistad');
+  check((await post('/api/profile', auth(amiga))).data.badges.friends === 1, 'el otro ve el aviso de solicitud');
+  r = await post('/api/friends', auth(amiga));
+  check(r.data.incoming.length === 1 && r.data.incoming[0].name === 'Tester', 'la solicitud aparece en su lista');
+  r = await post('/api/friends/answer', { ...auth(amiga), name: 'Tester', accept: true });
+  r = await post('/api/friends', auth(me));
+  check(r.data.friends.some((f) => f.name === 'Amiga'), 'aceptada: ya son amigos');
+  r = await post('/api/player', { ...auth(me), name: 'Amiga' });
+  check(r.status === 200 && r.data.friend === 'friends' && r.data.name === 'Amiga', 'perfil de jugador con estado de amistad');
+  check((await post('/api/duel/create', { ...auth(me), name: 'Rival' })).status === 400, 'no puedes retar a quien no es tu amigo');
+
+  console.log('Reto entre amigos:');
+  r = await post('/api/duel/create', { ...auth(me), name: 'Amiga' });
+  check(r.status === 200 && r.data.id, 'crear reto a un amigo');
+  const duelId = r.data.id;
+  const g1 = await playAndFinish(me, { mode: 'duel', duelId });
+  check(g1.status === 200 && g1.data.duel && g1.data.duel.state === 'waiting', 'el retador juega y espera al amigo');
+  check((await post('/api/start', { ...auth(me), mode: 'duel', duelId })).status === 403, 'solo hay un intento por reto');
+  check((await post('/api/profile', auth(amiga))).data.badges.duels === 1, 'el amigo ve el aviso del reto');
+  const g2 = await playAndFinish(amiga, { mode: 'duel', duelId });
+  check(g2.seed === g1.seed, 'los dos juegan el mismo mapa');
+  const expect = g2.run.score > g1.run.score ? 'win' : g2.run.score < g1.run.score ? 'lose' : 'tie';
+  check(g2.status === 200 && g2.data.duel.state === expect, `resultado del reto (${g1.run.score} vs ${g2.run.score}: ${expect})`);
+  r = await post('/api/friends', auth(me));
+  check(r.data.duels[0].theirScore === g2.run.score, 'el retador ve el puntaje del amigo');
+
+  console.log('Clanes:');
+  r = await post('/api/clan/create', { ...auth(me), name: 'Los Cuyes', emblem: { shape: 1, color: 3, icon: 2 }, type: 'open', desc: 'Desde Mocoa' });
+  check(r.status === 200 && r.data.clan.myRole === 'leader' && r.data.clan.members === 1, 'crear clan (quedas de líder)');
+  const clanId = r.data.clan.id;
+  check((await post('/api/clan/create', { ...auth(amiga), name: 'los cuyes' })).status === 409, 'nombre de clan repetido rechazado');
+  check((await post('/api/clan/create', { ...auth(amiga), name: 'Clan Mierda' })).status === 400, 'nombre de clan grosero rechazado');
+  r = await post('/api/clan/join', { ...auth(amiga), id: clanId });
+  check(r.data.joined === true, 'clan abierto: se entra directo');
+  await post('/api/clan/edit', { ...auth(me), type: 'request', desc: 'Pidan entrada', emblem: { shape: 2 } });
+  r = await post('/api/clan/join', { ...auth(rival), id: clanId });
+  check(r.data.requested === true, 'clan con solicitud: queda pendiente');
+  r = await post('/api/clan/mine', auth(me));
+  check(r.data.clan.requests.length === 1 && r.data.clan.requests[0].name === 'Rival', 'el líder ve la solicitud');
+  await post('/api/clan/answer', { ...auth(me), name: 'Rival', accept: true });
+  r = await post('/api/clan/view', { ...auth(rival), id: clanId });
+  check(r.data.clan.members === 3 && r.data.clan.myRole === 'member', 'solicitud aceptada: 3 miembros');
+  check((await post('/api/clan/kick', { ...auth(rival), name: 'Amiga' })).status === 403, 'un miembro no puede expulsar');
+  await post('/api/clan/role', { ...auth(me), name: 'Amiga', role: 'coleader' });
+  r = await post('/api/clan/kick', { ...auth(amiga), name: 'Rival' });
+  check(r.status === 200, 'un colíder puede expulsar miembros');
+  check((await post('/api/clan/kick', { ...auth(amiga), name: 'Tester' })).status === 403, 'un colíder no puede expulsar al líder');
+  r = await post('/api/clan/ranking', auth(me));
+  const mineRow = r.data.top.find((c) => c.id === clanId);
+  check(myBest === 0 || (mineRow && mineRow.points === myBest), `puntos del clan = suma de la semana (${mineRow ? mineRow.points : 0})`);
+  await post('/api/clan/leave', auth(me));
+  r = await post('/api/profile', auth(amiga));
+  check(r.data.clan && r.data.clan.role === 'leader', 'si el líder se va, el colíder pasa a ser líder');
+  r = await post('/api/clan/leave', auth(amiga));
+  check(r.data.dissolved === true, 'si se va el último, el clan se disuelve');
+
+  console.log('Panel de administración:');
+  const { totpAt } = require('../lib/admin.js');
+  const { base32Decode } = require('../lib/admin.js');
+  const code = () => totpAt(base32Decode(ADMIN.secret), Math.floor(Date.now() / 30000));
+  const apost = async (p, body, cookie) => {
+    const res = await fetch(BASE + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body || {}) });
+    return { status: res.status, data: await res.json(), cookie: (res.headers.get('set-cookie') || '').split(';')[0] };
+  };
+  r = await apost('/api/admin/status');
+  check(r.data.enabled === true && r.data.logged === false, 'panel encendido y sin sesión');
+  check((await apost('/api/admin/stats')).status === 401, 'sin entrar no se ven las estadísticas');
+  check((await apost('/api/admin/login', { password: ADMIN.password, code: '000000' })).status === 401, 'clave buena + código malo = rechazado');
+  check((await apost('/api/admin/login', { password: 'otra-clave-larga-xx', code: code() })).status === 401, 'código bueno + clave mala = rechazado');
+  r = await apost('/api/admin/login', { password: ADMIN.password, code: code() });
+  const ck = r.cookie;
+  check(r.status === 200 && /^serp_admin=[a-f0-9]{64}$/.test(ck), 'clave + código correctos: entra (cookie segura)');
+  check((await apost('/api/admin/login', { password: ADMIN.password, code: code() })).status === 401, 'el mismo código no sirve dos veces');
+  r = await apost('/api/admin/stats', {}, ck);
+  check(r.status === 200 && r.data.players.total >= 3 && r.data.games.total > 0 && Array.isArray(r.data.countries), `estadísticas (${r.data.players.total} jugadores, ${r.data.games.total} partidas)`);
+  r = await apost('/api/admin/players', { q: 'rival' }, ck);
+  const rid = r.data.players[0] && r.data.players[0].id;
+  check(r.data.players.length === 1 && r.data.players[0].name === 'Rival', 'buscar jugador por nombre');
+  r = await apost('/api/admin/player/rename', { id: rid, name: 'Rival Dos' }, ck);
+  check(r.status === 200 && (await post('/api/check-name', { name: 'Rival Dos' })).data.ok === false, 'cambiar el nombre de un jugador');
+  check((await apost('/api/admin/player/delete', { id: rid, confirm: 'otro' }, ck)).status === 400, 'borrar pide confirmar el nombre');
+  r = await apost('/api/admin/audit', {}, ck);
+  check(r.data.entries.some((e) => e.action === 'login_fallido') && r.data.entries.some((e) => e.action === 'jugador_rename'),
+    'todo queda en el registro de auditoría');
+  await apost('/api/admin/logout-all', {}, ck);
+  check((await apost('/api/admin/stats', {}, ck)).status === 401, 'cerrar sesión en todos lados');
+  for (let i = 0; i < 5; i++) await apost('/api/admin/login', { password: 'mala-mala-mala-1', code: '123456' });
+  await sleep(30000 - (Date.now() % 30000) + 50);       // esperar un código nuevo
+  r = await apost('/api/admin/login', { password: ADMIN.password, code: code() });
+  check(r.status === 429, '5 intentos fallidos bloquean el panel (aunque luego pongas todo bien)');
+
+  console.log('Borrar cuenta:');
+  check((await post('/api/account/delete', { ...auth(amiga), confirm: 'otra' })).status === 400, 'pide escribir tu nombre');
+  r = await post('/api/account/delete', { ...auth(amiga), confirm: 'amiga' });
+  check(r.status === 200 && (await post('/api/profile', auth(amiga))).status === 401, 'cuenta borrada');
+  r = await post('/api/friends', auth(me));
+  check(!r.data.friends.some((f) => f.name === 'Amiga') && (await post('/api/check-name', { name: 'Amiga' })).data.ok,
+    'desaparece de amigos y el nombre queda libre');
+}
+
 (async () => {
   // 1. Determinismo
   console.log('Lógica:');
@@ -111,7 +240,9 @@ function playBot(seed, maxTicks) {
   // Las pruebas usan su propio archivo temporal (nunca tocan tu ranking real en data/db.json)
   const os = require('os');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'serpentina-pruebas-'));
-  const env = { ...process.env, PORT, SLOW_MARGIN_MS: '1500', DATA_FILE: path.join(tmpDir, 'db.json') };
+  const ADMIN = { password: 'clave-de-prueba-larga-123', secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP' };
+  const env = { ...process.env, PORT, SLOW_MARGIN_MS: '1500', DATA_FILE: path.join(tmpDir, 'db.json'),
+    ADMIN_PASSWORD: ADMIN.password, ADMIN_TOTP_SECRET: ADMIN.secret };
   if (process.env.MONGODB_URI) {                       // modo MongoDB: base de pruebas limpia
     env.MONGODB_DB = process.env.MONGODB_DB || 'serpentina_pruebas';
     const { MongoClient } = require('mongodb');
@@ -281,6 +412,8 @@ function playBot(seed, maxTicks) {
     check(pe.region === 'CO' && !lbPE.regional.some((x) => x.name === 'Tester'), 'el país queda fijo: no se puede saltar a otro ranking');
     const free = (await post('/api/start', { playerId: me.playerId, key: me.key })).data;
     check(free.seed !== d1.seed, 'la partida competitiva usa otro mapa');
+
+    await fase2(me, reg2, ADMIN);
 
     const trav = await fetch(BASE + '/..%2Fserver.js');
     check(trav.status === 403 || trav.status === 404, 'no se puede leer server.js desde la web');

@@ -6,6 +6,7 @@
   const { W, H } = Core.CONFIG;
   const N = W * H;
   const $ = (id) => document.getElementById(id);
+  const App = window.SerpApp = window.SerpApp || {};    // funciones compartidas con social.js y clan.js
   const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const PAUSE_MS = Core.CONFIG.PAUSE_MAX_MS;          // competitivo y reto
@@ -14,7 +15,9 @@
     comp:  { chip: '🏆', tag: '🏆 Competitivo', name: 'competitivo' },
     libre: { chip: '🎈 Libre', tag: '🎈 Libre', name: 'libre' },
     daily: { chip: '📅 Reto', tag: '📅 Reto del día', name: 'del reto de hoy' },
+    duel:  { chip: '⚔️ Reto', tag: '⚔️ Reto a un amigo', name: 'del reto' },
   };
+  let duelInfo = null;            // { id, opponent } mientras juegas un reto de amigo
 
   // ---------- Región del jugador (sin GPS: zona horaria / idioma) ----------
   const TZ_CC = {
@@ -59,7 +62,10 @@
   // País del jugador: se detecta solo y queda fijo al registrarse (lo guarda el servidor)
   let REGION = DETECTED;
   const countryName = (cc) => CC_NAME[cc] || (cc === 'XX' ? 'el mundo' : cc);
-  const regionLabel = (cc) => (cc === 'XX' ? '🌍 Mundo' : '📍 ' + countryName(cc));
+  // Bandera emoji a partir del código (CO → 🇨🇴). La fuente "Banderas" la dibuja también en Windows.
+  const flag = (cc) => (/^[A-Z]{2}$/.test(cc || '') && cc !== 'XX'
+    ? String.fromCodePoint(...[...cc].map((c) => 0x1F1E6 + c.charCodeAt(0) - 65)) : '🌍');
+  const regionLabel = (cc) => (cc === 'XX' ? '🌍 Mundo' : flag(cc) + ' ' + countryName(cc));
   const fmtN = (n) => Number(n || 0).toLocaleString('es-CO');
 
   // ---------- Jugador guardado ----------
@@ -84,6 +90,7 @@
   // ---------- Pantallas ----------
   const SCREENS = ['scrRegister', 'scrRecover', 'scrCode', 'scrHome', 'scrPause', 'scrOver', 'scrAch', 'scrSkins',
     'scrRanking', 'scrAccount'];
+  const extraScreens = (ids) => { for (const id of ids) if (!SCREENS.includes(id)) SCREENS.push(id); };
   let screen = null;
   function show(id) {
     screen = id;
@@ -119,9 +126,13 @@
       const rk = document.createElement('span'); rk.className = 'rank'; rk.textContent = i + 1;
       const nm = document.createElement('span'); nm.className = 'nm';
       if (showCC && row.region && row.region !== 'XX') {
-        const cc = document.createElement('span'); cc.className = 'cc'; cc.textContent = row.region; nm.append(cc);
+        const cc = document.createElement('span'); cc.className = 'cc'; cc.textContent = flag(row.region);
+        cc.title = countryName(row.region); cc.setAttribute('aria-label', countryName(row.region)); nm.append(cc);
       }
-      const who = document.createElement('span'); who.className = 'who'; who.textContent = row.name; nm.append(who);
+      const who = document.createElement('button'); who.type = 'button'; who.className = 'who';
+      who.textContent = row.name; who.title = 'Ver perfil de ' + row.name;
+      who.addEventListener('click', () => App.openProfile && App.openProfile(row.name, () => openRanking()));
+      nm.append(who);
       const sc = document.createElement('b'); sc.className = 'sc'; sc.textContent = fmtN(row.score);
       li.append(rk, nm, sc); ol.append(li);
     });
@@ -131,7 +142,8 @@
     if (!me) return;
     if (isCountry && REGION === 'XX') { el.textContent = 'No detectamos tu país: cuentas solo en el mundo.'; return; }
     if (!info.rank) {
-      el.textContent = rkMode === 'daily' ? 'Aún no tienes puntaje en el reto de hoy.' : 'Aún no tienes puntaje en este modo.';
+      el.textContent = rkMode === 'daily' ? 'Aún no tienes puntaje en el reto de hoy.'
+        : rkMode === 'week' ? 'Aún no juegas competitivo esta semana.' : 'Aún no tienes puntaje en este modo.';
       return;
     }
     el.append('Tú: puesto ');
@@ -140,20 +152,24 @@
   }
   async function openRanking(m) {
     rkMode = m || rkMode;
-    for (const t of document.querySelectorAll('.rk-tab')) {
+    for (const t of document.querySelectorAll('.rk-tab[data-mode]')) {
       const on = t.dataset.mode === rkMode;
       t.classList.toggle('active', on); t.setAttribute('aria-selected', String(on));
     }
-    $('rkCountryTitle').textContent = REGION === 'XX' ? '📍 Mi país' : '📍 ' + countryName(REGION);
+    $('rkCountryTitle').textContent = REGION === 'XX' ? '📍 Mi país' : regionLabel(REGION);
     for (const id of ['rkWorld', 'rkCountry']) fillList($(id), [], 'Cargando…');
     $('rkWorldMe').textContent = ''; $('rkCountryMe').textContent = '';
+    $('rkNote').textContent = '';
     show('scrRanking');
     const req = ++rkReq;
     try {
       const d = await api(`/api/ranking?mode=${rkMode}&region=${encodeURIComponent(REGION)}&me=${encodeURIComponent(me ? me.name : '')}`);
       if (req !== rkReq) return;                       // el jugador ya cambió de pestaña
       const empty = rkMode === 'daily' ? 'Nadie ha jugado el reto de hoy. El primer puesto es tuyo.'
+        : rkMode === 'week' ? 'Nadie ha jugado competitivo esta semana. El primer puesto es tuyo.'
         : 'Nadie ha jugado este modo todavía. El primer puesto es tuyo.';
+      if (rkMode === 'week') $('rkNote').textContent = `Cuenta tu mejor partida competitiva de la semana. Se reinicia el lunes (en ${untilText(d.nextInMs)}).`;
+      if (rkMode === 'daily') $('rkNote').textContent = 'El reto cambia cada día a medianoche (hora de Colombia).';
       fillList($('rkWorld'), d.world.top, empty, true);
       fillList($('rkCountry'), d.country.top, REGION === 'XX' ? 'Sin país detectado.' : `Nadie de ${countryName(REGION)} todavía. ¡Sé el primero!`, false);
       meLine($('rkWorldMe'), d.world, false);
@@ -163,7 +179,7 @@
       for (const id of ['rkWorld', 'rkCountry']) fillList($(id), [], 'Sin conexión con el servidor.');
     }
   }
-  for (const t of document.querySelectorAll('.rk-tab')) t.addEventListener('click', () => openRanking(t.dataset.mode));
+  for (const t of document.querySelectorAll('.rk-tab[data-mode]')) t.addEventListener('click', () => openRanking(t.dataset.mode));
   $('btnRanking').addEventListener('click', () => openRanking('comp'));
   $('btnOverRanking').addEventListener('click', () => openRanking(lastMode));
   function updateRegionUI() { $('homeRegion').textContent = regionLabel(REGION); }
@@ -188,14 +204,27 @@
       updateHomeBests();
       updateDailyButton();
       updateAchCount();
+      updateBadges();
       if (!isUnlocked(skin, profile)) { skin = Meta.SKINS[0]; try { localStorage.setItem('serpentina_skin', skin.id); } catch {} }
     } catch (err) {
       if (err.status === 401) { forgetMe(); goHome(); toast('Tu sesión en este equipo se cerró. Entra con tu código.'); }
     }
   }
+  function setBadge(id, n) {
+    const b = $(id); if (!b) return;
+    b.textContent = n > 9 ? '9+' : String(n); b.classList.toggle('hidden', !(n > 0));
+  }
+  function updateBadges() {
+    const bd = (profile && profile.badges) || {};
+    setBadge('badgeFriends', (bd.friends || 0) + (bd.duels || 0));
+    setBadge('badgeClan', bd.clanRequests || 0);
+    const cl = profile && profile.clan;
+    $('clanBtnText').textContent = cl ? cl.name : 'Clan';
+  }
   function forgetMe() { try { localStorage.removeItem(STORE); } catch {} me = null; profile = null; }
   function untilText(ms) {
-    const m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60);
+    const m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60), d = Math.floor(h / 24);
+    if (d > 0) return `${d} d ${h % 24} h`;
     return h > 0 ? `${h} h ${m % 60} min` : `${m} min`;
   }
   function updateDailyButton() {
@@ -380,6 +409,14 @@
       showCode(r.recovery, openAccount);
     } catch (err) { toast(err.message); }
   });
+  $('delForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('delMsg').textContent = '';
+    try {
+      await api('/api/account/delete', { playerId: me.playerId, key: me.key, confirm: $('delName').value });
+      forgetMe(); goHome(); toast('Tu cuenta y tus datos se borraron.');
+    } catch (err) { $('delMsg').textContent = err.message; }
+  });
   $('btnLogout').addEventListener('click', async () => {
     if (!logoutArmed) {                                  // primer toque: pedir confirmación
       $('btnLogout').textContent = profile && profile.hasRecovery ? '¿Seguro? Toca otra vez' : 'Sin código no podrás volver. ¿Seguro?';
@@ -529,6 +566,7 @@
   $('btnLibre').addEventListener('click', () => startGame('libre'));
   $('btnDaily').addEventListener('click', () => startGame('daily'));
   $('btnAgain').addEventListener('click', () => {
+    if (lastMode === 'duel') return startGame('comp');
     if (lastMode !== 'daily') return startGame(lastMode);
     startGame(profile && profile.daily.triesLeft > 0 ? 'daily' : 'comp');
   });
@@ -556,14 +594,16 @@
   }
 
   // ---------- Partida ----------
-  async function startGame(m) {
+  async function startGame(m, opts = {}) {
     if (starting || running || paused || finishing) return;
     if (!me) return goHome();
-    mode = m === 'daily' || m === 'libre' ? m : 'comp';
+    mode = ['daily', 'libre', 'duel'].includes(m) ? m : 'comp';
+    duelInfo = mode === 'duel' ? { id: opts.duelId, opponent: opts.opponent || 'tu amigo' } : null;
     starting = true;
     setPlayDisabled(true);
     try {
-      session = await api('/api/start', { playerId: me.playerId, key: me.key, region: DETECTED, mode });
+      session = await api('/api/start', { playerId: me.playerId, key: me.key, region: DETECTED, mode,
+        duelId: duelInfo ? duelInfo.id : undefined });
     } catch (err) {
       starting = false; setPlayDisabled(false);
       if (err.status === 401) { forgetMe(); goHome(); return toast('Tu sesión en este equipo se cerró. Entra con tu código.'); }
@@ -571,7 +611,7 @@
     }
     lastMode = mode;
     if (mode === 'daily' && profile) { profile.daily.triesLeft = session.triesLeft; profile.daily.tries = 3 - session.triesLeft; }
-    $('hudMode').textContent = MODE_INFO[mode].chip;
+    $('hudMode').textContent = mode === 'duel' ? '⚔️ vs ' + duelInfo.opponent : MODE_INFO[mode].chip;
     game = Core.createGame(session.seed);
     buildMinimapRocks();
     inputs = []; queue = []; particles = []; popups = []; confetti = [];
@@ -669,8 +709,9 @@
     const stamp = $('overStamp');
     stamp.textContent = titles[reason] || 'Fin';
     stamp.classList.remove('win');
-    $('overMode').textContent = MODE_INFO[mode].tag;
+    $('overMode').textContent = mode === 'duel' ? '⚔️ Reto a ' + duelInfo.opponent : MODE_INFO[mode].tag;
     $('overAch').classList.add('hidden');
+    lastShare = null; $('btnShare').classList.add('hidden');
     setAgainLabel();
     $('overScore').textContent = fmtN(game.score);
     fillStats({ length: game.len, eaten: game.eaten, golds: game.golds });
@@ -685,11 +726,23 @@
       const before = unlockedSkinIds(profile);
       animateNumber($('overScore'), r.score);
       fillStats(r);
-      if (profile && mode !== 'daily') profile.best[mode] = Math.max(profile.best[mode] || 0, r.best || 0);
+      if (profile && (mode === 'comp' || mode === 'libre')) profile.best[mode] = Math.max(profile.best[mode] || 0, r.best || 0);
+      lastShare = { mode, score: r.score, record: !!r.record, rank: r.ranks && r.ranks.world };
+      if (r.score > 0) $('btnShare').classList.remove('hidden');
       if (profile && r.daily) { profile.daily.triesLeft = r.daily.triesLeft; profile.daily.best = r.best; }
       if (profile) profile.games = (profile.games || 0) + 1;
       const best = r.best || 0;
-      if (r.record) {
+      if (mode === 'duel' && r.duel) {
+        const dv = r.duel, op = dv.opponent;
+        const txt = { waiting: `Listo. Ahora le toca a ${op}. Te avisamos el resultado en 👥 Amigos.`,
+          win: `¡Le ganaste a ${op}! ${fmtN(dv.myScore)} contra ${fmtN(dv.theirScore)}.`,
+          lose: `${op} te ganó: ${fmtN(dv.theirScore)} contra tus ${fmtN(dv.myScore)}.`,
+          tie: `¡Empate con ${op}! Los dos hicieron ${fmtN(dv.myScore)}.` }[dv.state] || '';
+        stamp.textContent = { win: '¡Ganaste!', lose: 'Perdiste', tie: 'Empate', waiting: 'Reto enviado' }[dv.state] || 'Reto';
+        if (dv.state === 'win') { stamp.classList.add('win'); celebrate(); }
+        $('recordFill').style.width = dv.state === 'win' ? '100%' : dv.theirScore ? Math.min(100, Math.round(r.score / dv.theirScore * 100)) + '%' : '0';
+        $('recordText').textContent = txt;
+      } else if (r.record) {
         stamp.textContent = mode === 'daily' ? '¡Mejor de hoy!' : '¡Nuevo récord!'; stamp.classList.add('win');
         stamp.style.animation = 'none'; void stamp.offsetWidth; stamp.style.animation = '';
         $('recordFill').style.width = '100%';
@@ -706,7 +759,8 @@
       $('overRanks').textContent = '';
       const when = mode === 'daily' ? ' hoy' : '';
       if (r.ranks && r.ranks.world) addRankTag(`🌍 Puesto ${fmtN(r.ranks.world)} de ${fmtN(r.ranks.worldTotal)}${when} en el mundo`);
-      if (r.ranks && r.ranks.country) addRankTag(`📍 Puesto ${fmtN(r.ranks.country)} de ${fmtN(r.ranks.countryTotal)}${when} en ${countryName(REGION)}`);
+      if (r.week && r.week.record) addRankTag(`📆 Tu mejor de la semana: ${fmtN(r.week.best)}`);
+      if (r.ranks && r.ranks.country) addRankTag(`${flag(REGION)} Puesto ${fmtN(r.ranks.country)} de ${fmtN(r.ranks.countryTotal)}${when} en ${countryName(REGION)}`);
       setAgainLabel();
       showNewAchievements(r.newAchievements || []);
       const newSkins = profile ? Meta.SKINS.filter((k) => !before.has(k.id) && isUnlocked(k, profile)) : [];
@@ -720,10 +774,28 @@
 
   function setAgainLabel() {
     const b = $('btnAgain');
+    if (mode === 'duel') { b.textContent = 'Jugar competitivo'; return; }
     if (mode !== 'daily') { b.textContent = 'Jugar otra vez'; return; }
     const left = profile ? profile.daily.triesLeft : 0;
     b.textContent = left > 0 ? `Otro intento (${left})` : 'Jugar competitivo';
   }
+
+  // Compartir puntaje (en el celular abre WhatsApp, etc.; en PC lo copia)
+  let lastShare = null;
+  $('btnShare').addEventListener('click', async () => {
+    if (!lastShare) return;
+    const where = { comp: 'en modo competitivo', libre: 'en modo libre', daily: 'en el reto de hoy', duel: 'en un reto' }[lastShare.mode];
+    const extra = lastShare.rank ? ` (puesto ${lastShare.rank} del mundo)` : '';
+    const text = `🐍 Hice ${fmtN(lastShare.score)} puntos ${where} en Serpentina${extra}. ¿Me superas?`;
+    const url = location.origin + '/';
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Serpentina', text, url }); return; }
+      await navigator.clipboard.writeText(text + ' ' + url);
+      toast('Copiado. Pégalo donde quieras.');
+    } catch (err) {
+      if (err && err.name !== 'AbortError') toast('No se pudo compartir.');
+    }
+  });
 
   function fillStats(r) {
     $('stLen').textContent = fmtN(r.length);
@@ -1146,6 +1218,18 @@
     mctx.fillStyle = '#ffd400'; mctx.beginPath(); mctx.arc(px, py, 4.5, 0, Math.PI * 2); mctx.fill();
     mctx.lineWidth = 2; mctx.stroke();
   }
+
+  // Puente para los módulos de amigos y clanes (public/social.js, public/clan.js)
+  Object.assign(App, {
+    $, api, show, toast, flag, countryName, regionLabel, fmtN, untilText, extraScreens, goHome, loadProfile,
+    startGame: (m, opts) => startGame(m, opts),
+    achievementsList: () => Meta.ACHIEVEMENTS,
+  });
+  // Datos que cambian: se leen siempre en vivo (Object.assign copiaría solo el valor de ahora)
+  Object.defineProperties(App, {
+    me: { get: () => me }, profile: { get: () => profile }, region: { get: () => REGION },
+  });
+  window.dispatchEvent(new Event('serpentina-lista'));
 
   goHome();
   requestAnimationFrame(frame);
