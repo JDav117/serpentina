@@ -74,12 +74,12 @@ b { font-weight: 400; }
 .acc-h { font-family: var(--display); font-weight: 400; font-size: 18px; margin: 18px 0 2px; text-align: center; }
 
 /* Ranking */
-.sheet-xwide { width: min(860px, 100%); }
 .rk-modes { display: flex; gap: 8px; margin-bottom: 14px; }
 .rk-tab { flex: 1; font-family: var(--display); font-size: 16px; padding: 10px 4px; cursor: pointer; white-space: nowrap;
   background: #f1f1f1; border: var(--line); border-radius: 8px; box-shadow: 3px 3px 0 var(--ink); }
 .rk-tab.active { background: var(--yellow); }
-.rk-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.rk-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.rk-cols > * { min-width: 0; }
 .rk-title { font-family: var(--display); font-weight: 400; font-size: 20px; margin-bottom: 8px; text-align: center; }
 .rk-list { max-height: min(52vh, 440px); overflow: auto; border-radius: 4px; }
 .rk-me { text-align: center; font-size: 16px; margin-top: 8px; min-height: 1.4em; }
@@ -185,7 +185,7 @@ input:focus { box-shadow: 4px 4px 0 var(--blue); }
 .board li:nth-child(1) .rank { background: var(--yellow); }
 .board li:nth-child(2) .rank { background: #dfe6ef; }
 .board li:nth-child(3) .rank { background: var(--kraft); }
-.board li .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
+.board li .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; }
 .board li .cc { font-size: 13px; border: 1.5px solid var(--ink); border-radius: 4px; padding: 0 4px; margin-right: 6px; }
 .board li .sc { font-family: var(--display); font-size: 18px; }
 /* tu fila: subrayada con resaltador */
@@ -202,7 +202,8 @@ input:focus { box-shadow: 4px 4px 0 var(--blue); }
 .btn-mid { font-size: 17px; padding: 12px 8px; white-space: nowrap; }
 .btn-mid span { font-family: var(--hand); font-size: 15px; }
 .btn-back { margin-top: 18px; }
-.sheet-wide { width: min(620px, 100%); }
+.sheet.sheet-wide { width: min(620px, 100%); }
+.sheet.sheet-xwide { width: min(760px, 100%); }
 
 /* ---------- Logros ---------- */
 .ach-grid { list-style: none; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
