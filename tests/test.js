@@ -428,8 +428,13 @@ async function fase4(me) {
     // ---------- Trucos tipo Cheat Engine / celular rooteado ----------
     console.log('Trucos (Cheat Engine, root):');
     // a) Invencibilidad: el truco deja seguir jugando tras chocar; en el mapa real ya había muerto
-    s = (await post('/api/start', { playerId: me.playerId, key: me.key })).data;
-    { const g = Core.createGame(s.seed); while (g.alive) Core.step(g); run = { inputs: [], ticks: g.tick + 30, ms: g.elapsedMs }; }
+    // (el mundo da la vuelta: en algunos mapas ir recto nunca choca, así que se pide otro mapa)
+    for (let k = 0; k < 30; k++) {
+      s = (await post('/api/start', { playerId: me.playerId, key: me.key })).data;
+      const g = Core.createGame(s.seed);
+      while (g.alive && g.tick < 3000) Core.step(g);
+      if (!g.alive) { run = { inputs: [], ticks: g.tick + 30, ms: g.elapsedMs }; break; }
+    }
     await sleep(run.ms + 200);
     r = await post('/api/finish', { ...me, sessionId: s.sessionId, inputs: run.inputs, ticks: run.ticks });
     check(r.status === 400, 'invencibilidad (seguir vivo tras chocar) rechazada');
