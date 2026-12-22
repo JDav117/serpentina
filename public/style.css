@@ -697,3 +697,38 @@ body.page .sheet { transform: none; }
   .set-list li { font-size: 16px; }
 }
 .chip.chip-static { background: var(--blue); color: #fff; }
+
+/* ---------- Etiquetas del inicio en 2×2 (ninguna queda sola en otra fila) ---------- */
+.hello-tags { display: grid; grid-template-columns: repeat(2, max-content); justify-content: center; }
+.hello-tags .tag { text-align: center; }
+
+/* ---------- PC: hoja ancha a dos columnas (inicio y fin de partida) ---------- */
+.split-a, .split-b { display: contents; }
+@media (min-width: 980px) and (min-height: 520px) {
+  .sheet.sheet-split {
+    width: min(960px, 100%); display: grid; grid-template-columns: 1.2fr 1fr;
+    column-gap: 30px; align-items: start; transform: rotate(-.3deg); padding: 32px 32px 24px;
+  }
+  .sheet-split .split-a, .sheet-split .split-b { display: block; min-width: 0; }
+  .sheet-split .split-b { align-self: stretch; padding-left: 30px; border-left: 2px dashed #c9c2b0; }
+  .sheet-split .foot-link { grid-column: 1 / -1; }
+
+  /* Inicio */
+  #scrHome .hello { text-align: left; margin-bottom: 16px; }
+  #scrHome .hello-name { font-size: 32px; }
+  #scrHome .hello-tags { justify-content: start; }
+  #scrHome .modes .btn-mode { min-height: 116px; padding: 14px 12px; }
+  #scrHome .mode-title { font-size: 24px; }
+  #scrHome .mode-sub { font-size: 14px; }
+  #scrHome .split-b { display: flex; flex-direction: column; }
+  #scrHome .mis-strip { margin-top: 0; }
+  #scrHome .home-grid { flex: 1; align-content: space-evenly; margin-top: 6px; }
+  #scrHome .home-grid .btn-mid { padding-top: 16px; padding-bottom: 16px; }
+  #scrHome .home-foot { margin-top: 18px; }
+
+  /* Fin de partida: puntaje a la izquierda, premios a la derecha */
+  #scrOver .split-a { align-self: center; text-align: center; }
+  #scrOver .split-b { display: flex; flex-direction: column; justify-content: center; }
+  #scrOver .prog-box { margin-top: 0; }
+  #scrOver .split-b .row { flex-direction: row; margin-top: 16px; }
+}

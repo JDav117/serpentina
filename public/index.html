@@ -146,7 +146,8 @@
     </section>
 
     <!-- Inicio -->
-    <section id="scrHome" class="sheet hidden">
+    <section id="scrHome" class="sheet sheet-split hidden">
+      <div class="split-a">
       <div class="hello">
         <p class="hello-name">Hola, <b id="homeName"></b></p>
         <div class="hello-tags">
@@ -180,7 +181,9 @@
           <span class="mode-sub" id="dailySub">El mismo mapa para todos, 3 intentos al día</span>
         </button>
       </div>
+      </div>
 
+      <div class="split-b">
       <button type="button" class="mis-strip" id="btnMissions">
         <span><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg> Misiones de hoy</span><b id="misCount">0/3</b>
         <span class="mis-season" id="misSeason">🏅 Temporada</span>
@@ -199,6 +202,7 @@
         <button type="button" class="chip" id="btnHowto"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg> Cómo se juega</button>
         <button type="button" class="chip" id="btnSettings"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg> Ajustes</button>
         <button id="btnMuteHome" class="chip chip-ic" aria-label="Activar o silenciar sonido"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg></button>
+      </div>
       </div>
       <a class="foot-link" href="/privacidad">Privacidad y créditos</a>
     </section>
@@ -465,7 +469,8 @@
     </section>
 
     <!-- Fin de partida -->
-    <section id="scrOver" class="sheet hidden">
+    <section id="scrOver" class="sheet sheet-split hidden">
+      <div class="split-a">
       <p id="overMode" class="mode-tag">🏆 Competitivo</p>
       <div id="overStamp" class="stamp">¡Chocaste!</div>
       <p class="big-score"><b id="overScore">0</b><span>puntos</span></p>
@@ -482,7 +487,9 @@
         <li class="st st-blue"><span>tiempo</span><b id="stTime">0:00</b></li>
         <li class="st st-green"><span>vel. máx</span><b id="stSpeed">1.0x</b></li>
       </ul>
+      </div>
 
+      <div class="split-b">
       <div class="prog-box hidden" id="overProg"></div>
       <div class="ach-new hidden" id="overAch"></div>
       <div class="ranks" id="overRanks"></div>
@@ -495,6 +502,7 @@
       <div class="row row-links">
         <button type="button" class="link" id="btnOverRanking">Ver ranking</button>
         <button type="button" class="link hidden" id="btnShare">📤 Compartir</button>
+      </div>
       </div>
     </section>
   </div>
