@@ -607,3 +607,93 @@ body.page .sheet { transform: none; }
   .hat-grid { grid-template-columns: repeat(2, 1fr); }
   .mis-season { display: none; }
 }
+
+/* ---------- Fase 4 ---------- */
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ic { width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; display: inline-block; }
+.chip .ic { width: 22px; height: 22px; vertical-align: -6px; }
+.chip-ic { padding-left: 9px; padding-right: 9px; }
+.mode-title .ic { width: 30px; height: 30px; vertical-align: -7px; }
+.btn-mid .ic { width: 24px; height: 24px; vertical-align: -6px; margin-right: 2px; }
+.mode-tag .ic, .chip-static .ic { width: 20px; height: 20px; vertical-align: -5px; }
+.mode-tag .ic use, .chip-static .ic use { filter: drop-shadow(0 0 0 #fff); }
+.btn-pink { background: #ff8ad0; }
+.tag-blue { background: #9fb6ff; }
+
+/* Modos en 2×2 */
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.btn-mode { padding: 12px 10px; }
+.mode-title { font-size: 21px; }
+.mode-sub { font-size: 13px; line-height: 1.2; }
+.home-foot { align-items: center; justify-content: center; flex-wrap: wrap; }
+
+/* HUD: tiempo y combo */
+.note-green { background: #9ff0c4; transform: rotate(1deg); }
+.note-green.hurry { background: #ff9f9f; animation: hurry .6s ease infinite; }
+@keyframes hurry { 50% { scale: 1.08; } }
+.combo { position: absolute; left: 50%; top: 92px; translate: -50% 0; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; justify-content: center;
+  width: 170px; padding: 4px 10px 8px; background: #ff8ad0; border: var(--line); box-shadow: var(--shadow-sm); rotate: -3deg;
+  font-family: var(--display); animation: stamp .3s cubic-bezier(.2, 1.4, .4, 1) both; }
+.combo b { font-size: 15px; font-weight: 400; }
+.combo span { font-size: 28px; line-height: 1; }
+.combo i { flex-basis: 100%; height: 6px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; transform-origin: left; }
+
+/* Flechas en pantalla */
+#dpad { position: fixed; right: 16px; bottom: 18px; width: 186px; height: 186px; z-index: 5;
+  display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 4px; touch-action: none; }
+#dpad.hidden { display: none; }
+#dpad button { font-size: 24px; background: rgba(255, 255, 255, .82); border: var(--line); border-radius: 12px;
+  box-shadow: 3px 3px 0 var(--ink); color: var(--ink); touch-action: none; -webkit-user-select: none; user-select: none; }
+#dpad button:active { background: var(--yellow); transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.dp-up { grid-area: 1 / 2; } .dp-left { grid-area: 2 / 1; } .dp-right { grid-area: 2 / 3; } .dp-down { grid-area: 3 / 2; }
+
+/* Repetición */
+#replayBar { position: fixed; left: 50%; bottom: 16px; translate: -50% 0; z-index: 6; width: min(640px, calc(100vw - 24px));
+  background: #fff; border: var(--line); border-radius: 8px; box-shadow: var(--shadow-sm); padding: 8px 12px 10px; }
+.rp-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rp-tag { font-family: var(--display); background: var(--yellow); border: 2px solid var(--ink); border-radius: 4px; padding: 1px 8px; }
+.rp-top b { flex: 1; min-width: 120px; font-family: var(--display); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-speeds { display: flex; gap: 6px; }
+.rp-speed.active { background: var(--yellow); }
+.rp-track { height: 8px; margin-top: 8px; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; background: #f3f3f3; }
+.rp-track i { display: block; height: 100%; background: var(--green); transform-origin: left; transform: scaleX(0); }
+.rp-end { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; font-family: var(--display); }
+#hud.replay .hud-actions { display: none; }
+.rk-play { flex: none; width: 30px; height: 30px; margin-left: 6px; border: 2px solid var(--ink); border-radius: 50%;
+  background: var(--green); color: #fff; font-size: 12px; cursor: pointer; box-shadow: 2px 2px 0 var(--ink); }
+.rk-play:hover { background: #0b8f4a; }
+
+/* Ajustes */
+.set-list { list-style: none; display: grid; gap: 4px; margin: 10px 0; }
+.set-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 4px; border-bottom: 2px dashed #ccc; font-size: 18px; }
+.set-list li > span:first-child { display: flex; align-items: center; gap: 8px; }
+.set-list .ic { width: 26px; height: 26px; }
+.switch { position: relative; width: 58px; height: 32px; flex: none; border: var(--line); border-radius: 999px; background: #e3e3e3; cursor: pointer; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border: 2px solid var(--ink);
+  border-radius: 50%; background: #fff; transition: left .15s; }
+.switch.on { background: var(--green); }
+.switch.on::after { left: 28px; }
+.seg { display: flex; gap: 6px; }
+.seg .chip.active { background: var(--yellow); }
+.install { margin: 8px 0 14px; padding: 10px 12px; border: 2px dashed var(--ink); border-radius: 6px; text-align: center; }
+#btnTutoAgain { display: block; margin: 6px auto 14px; }
+
+/* Tutorial */
+.tuto-step { text-align: center; font-size: 14px; }
+.tuto-cv { display: block; width: 100%; max-width: 320px; height: auto; margin: 6px auto 4px; border: var(--line); border-radius: 6px; }
+.tuto-icons { display: flex; justify-content: center; gap: 30px; margin-top: -116px; margin-bottom: 70px; position: relative; pointer-events: none; }
+.tuto-icons .ic { width: 40px; height: 40px; }
+.tuto-text { text-align: center; font-size: 17px; line-height: 1.4; min-height: 72px; }
+.tuto-dots { display: flex; justify-content: center; gap: 6px; margin: 10px 0 14px; }
+.tuto-dots i { width: 10px; height: 10px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
+.tuto-dots i.on { background: var(--yellow); }
+
+@media (max-width: 520px) {
+  .mode-title { font-size: 18px; }
+  .mode-title .ic { width: 24px; height: 24px; }
+  .mode-sub { font-size: 12px; }
+  .combo { top: 128px; }
+  #dpad { width: 168px; height: 168px; right: 10px; bottom: 12px; }
+  .set-list li { font-size: 16px; }
+}
+.chip.chip-static { background: var(--blue); color: #fff; }

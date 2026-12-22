@@ -18,7 +18,7 @@
     });
     return b;
   }
-  const dateText = (t) => (t ? new Date(t).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+  const dateText = (t) => (t ? new Date(t).toLocaleDateString(App.LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
   const ROLE = { leader: 'Líder', coleader: 'Colíder', member: 'Miembro' };
 
   // ---------- Reto: crear y jugar ----------

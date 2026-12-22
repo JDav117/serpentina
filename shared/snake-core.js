@@ -33,6 +33,16 @@
     PAUSE_EVERY_MS: 180000,
     PAUSES_MAX: 10,
     PAUSE_MAX_MS: 60000,
+    // Combos: comer otra vez antes de COMBO_TICKS pasos sube el combo (máx. 5): +5 puntos por nivel
+    COMBO_TICKS: 25,
+    COMBO_MAX: 5,
+    COMBO_BONUS: 5,
+    // Portales: pares que te sacan por el otro lado, en la misma dirección
+    PORTAL_PAIRS: 40,
+    // Contrarreloj: 2 minutos de juego; cada bocado dorado da 3 s más (máximo 5 minutos)
+    TIME_MS: 120000,
+    TIME_GOLD_MS: 3000,
+    TIME_MAX_MS: 300000,
   });
 
   // Cuántas pausas tienes ganadas tras jugar "ms" milisegundos (tiempo de juego)
@@ -46,7 +56,7 @@
   }
 
   const EMPTY = 0, SNAKE = 1, ROCK = 2, FOOD = 3, GOLD = 4;
-  const MAGNET = 5, SHIELD = 6, SLOW = 7, DOUBLE = 8;
+  const MAGNET = 5, SHIELD = 6, SLOW = 7, DOUBLE = 8, PORTAL = 9;
   const isPower = (v) => v >= MAGNET && v <= DOUBLE;
   const DX = [1, 0, -1, 0]; // 0 der, 1 abajo, 2 izq, 3 arriba
   const DY = [0, 1, 0, -1];
@@ -82,6 +92,30 @@
       }
     }
 
+    // Portales: en pares, con espacio libre alrededor y lejos del inicio
+    const portalTo = new Map(), portalPair = new Map();
+    const freeAround = (x, y) => {
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (grid[(((y + dy) % H) + H) % H * W + (((x + dx) % W) + W) % W] !== EMPTY) return false;
+      }
+      return true;
+    };
+    const pickPortal = () => {
+      for (let tries = 0; tries < 200; tries++) {
+        const x = Math.floor(rand() * W), y = Math.floor(rand() * H);
+        const far = Math.abs(x - cx) > 20 || Math.abs(y - cy) > 14;
+        if (far && freeAround(x, y)) return y * W + x;
+      }
+      return -1;
+    };
+    for (let p = 0; p < CONFIG.PORTAL_PAIRS; p++) {
+      const a = pickPortal(); if (a < 0) break;
+      grid[a] = PORTAL;
+      const b = pickPortal(); if (b < 0) { grid[a] = EMPTY; break; }
+      grid[b] = PORTAL;
+      portalTo.set(a, b); portalTo.set(b, a); portalPair.set(a, p); portalPair.set(b, p);
+    }
+
     // Serpiente (buffer circular)
     const body = new Int32Array(N);
     let len = 0;
@@ -96,6 +130,8 @@
       tail: 0, len, head: len - 1,
       dir: 0, grow: 0, alive: true,
       tick: 0, score: 0, eaten: 0, golds: 0, powers: 0,
+      combo: 0, maxCombo: 0, lastEatTick: -1000, comboTick: -1, portals: 0,
+      portalTo, portalPair,
       fx: { magnet: 0, shield: 0, slow: 0, double: 0 }, // poderes activos
       elapsedMs: 0,            // tiempo mínimo real que debe durar la partida
       events: [],              // lo que pasó en el último paso (para efectos)
@@ -135,6 +171,10 @@
     return baseTickMs(s.eaten) + (s.fx.slow > 0 ? CONFIG.SLOW_EXTRA_MS : 0);
   }
 
+  // Contrarreloj: tiempo de juego que le queda (los dorados suman tiempo)
+  function timeLimitMs(s) { return Math.min(CONFIG.TIME_MAX_MS, CONFIG.TIME_MS + s.golds * CONFIG.TIME_GOLD_MS); }
+  function timeLeftMs(s) { return Math.max(0, timeLimitMs(s) - s.elapsedMs); }
+
   // Cambia dirección. Devuelve true si se aceptó (no se puede girar 180°).
   function setDir(s, d) {
     if (!Number.isInteger(d) || d < 0 || d > 3) return false;
@@ -150,13 +190,20 @@
 
   function eatFood(s, idx, cell, pulled) {
     const gold = cell === GOLD;
-    const pts = (gold ? 50 : 10) * (s.fx.double > 0 ? 2 : 1);
+    // combo: sube una vez por paso si comes antes de que pasen COMBO_TICKS pasos
+    if (s.comboTick !== s.tick) {
+      s.combo = s.tick - s.lastEatTick <= CONFIG.COMBO_TICKS ? Math.min(CONFIG.COMBO_MAX, s.combo + 1) : 0;
+      s.comboTick = s.tick;
+      if (s.combo > s.maxCombo) s.maxCombo = s.combo;
+    }
+    s.lastEatTick = s.tick;
+    const pts = ((gold ? 50 : 10) + s.combo * CONFIG.COMBO_BONUS) * (s.fx.double > 0 ? 2 : 1);
     s.grid[idx] = EMPTY;
     s.grow += gold ? 3 : 1;
     s.score += pts;
     s.eaten++;
     if (gold) s.golds++;
-    s.events.push({ t: gold ? 'gold' : 'eat', i: idx, pts, pulled: !!pulled });
+    s.events.push({ t: gold ? 'gold' : 'eat', i: idx, pts, pulled: !!pulled, combo: s.combo });
     spawnFood(s);
   }
 
@@ -181,12 +228,23 @@
     s.elapsedMs += tickMs(s);
 
     const [hx, hy] = headXY(s);
-    const nx = (hx + DX[s.dir] + W) % W;
-    const ny = (hy + DY[s.dir] + H) % H;
-    const ni = ny * W + nx;
+    let nx = (hx + DX[s.dir] + W) % W;
+    let ny = (hy + DY[s.dir] + H) % H;
+    let ni = ny * W + nx;
     let cell = s.grid[ni];
 
     s.tick++;
+    // Portal: sales por el otro, una casilla más allá, en la misma dirección
+    if (cell === PORTAL) {
+      const out = s.portalTo.get(ni);
+      const ox = out % W, oy = (out / W) | 0;
+      const from = ni;
+      nx = (ox + DX[s.dir] + W) % W; ny = (oy + DY[s.dir] + H) % H;
+      ni = ny * W + nx; cell = s.grid[ni];
+      s.portals++;
+      s.events.push({ t: 'portal', i: from, o: out });
+      if (cell === PORTAL) { s.alive = false; s.lastEvent = 'dead'; return; }
+    }
     if (cell === ROCK) {
       if (s.fx.shield > 0) {           // el escudo rompe la caja
         s.fx.shield = 0;
@@ -243,7 +301,8 @@
    * inputs: [[tick, dir], ...] — dirección aplicada ANTES del paso "tick".
    * ticks: número total de pasos jugados.
    */
-  function replay(seed, inputs, ticks, marks) {
+  function replay(seed, inputs, ticks, marks, opts) {
+    const timed = !!(opts && opts.timed);
     if (!Number.isInteger(ticks) || ticks < 1 || ticks > CONFIG.MAX_TICKS) {
       return { ok: false, error: 'ticks inválidos' };
     }
@@ -265,8 +324,11 @@
         prevTick = it; k++;
       }
       step(s);
+      // En contrarreloj la partida termina justo cuando se acaba el tiempo
+      if (timed && s.alive && timeLeftMs(s) <= 0 && t + 1 < ticks) return { ok: false, error: 'siguió jugando después del tiempo' };
     }
     if (k !== inputs.length) return { ok: false, error: 'inputs sobrantes' };
+    if (timed && s.alive && timeLeftMs(s) > 0) return { ok: false, error: 'terminó antes de tiempo' };
     while (m < markList.length && markList[m] === ticks) { markMs.push(s.elapsedMs); m++; }
     return {
       ok: true,
@@ -278,9 +340,13 @@
       alive: s.alive,
       minDurationMs: s.elapsedMs,
       markMs,
+      maxCombo: s.maxCombo,
+      portals: s.portals,
+      timeUp: timed && s.alive,
     };
   }
 
-  return { CONFIG, EMPTY, SNAKE, ROCK, FOOD, GOLD, MAGNET, SHIELD, SLOW, DOUBLE, isPower, DX, DY,
-           createGame, step, setDir, tickMs, baseTickMs, headXY, replay, pausesAllowed, validPauses };
+  return { CONFIG, EMPTY, SNAKE, ROCK, FOOD, GOLD, MAGNET, SHIELD, SLOW, DOUBLE, PORTAL, isPower, DX, DY,
+           createGame, step, setDir, tickMs, baseTickMs, headXY, replay, pausesAllowed, validPauses,
+           timeLimitMs, timeLeftMs };
 });

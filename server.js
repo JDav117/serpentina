@@ -27,7 +27,7 @@ const path = require('path');
 const crypto = require('crypto');
 const Core = require('./shared/snake-core.js');
 const Meta = require('./shared/meta.js');
-const { createStore, emptyBest } = require('./lib/store.js');
+const { createStore, emptyBest, bestOf } = require('./lib/store.js');
 const { revisarNombre } = require('./lib/nombres.js');
 const { createAdmin } = require('./lib/admin.js');
 const { createSocial } = require('./lib/social.js');
@@ -73,8 +73,9 @@ function cleanName(name) {
   return n;
 }
 const cleanRegion = (r) => ((typeof r === 'string' && /^[A-Z]{2}$/.test(r)) ? r : 'XX');
-const cleanMode = (m) => (['libre', 'daily', 'duel'].includes(m) ? m : 'comp');   // "free" (versión vieja) = comp
-const cleanRankMode = (m) => (['libre', 'daily', 'week'].includes(m) ? m : 'comp');
+const cleanMode = (m) => (['libre', 'daily', 'duel', 'tiempo'].includes(m) ? m : 'comp');   // "free" (versión vieja) = comp
+const cleanRankMode = (m) => (['libre', 'daily', 'week', 'tiempo'].includes(m) ? m : 'comp');
+const REPLAY_MODES = ['comp', 'libre', 'tiempo', 'daily'];
 // Reglas de pausa: el modo libre es el único con pausas ilimitadas
 const isLibre = (m) => m === 'libre';
 const START_TIME = Date.now();
@@ -131,7 +132,8 @@ async function profileOf(p) {
   const clanRequests = clan && clan.role !== 'member' ? await store.col('solicitudes').count({ clanId: clan.id }) : 0;
   return {
     name: p.name, region: p.region || 'XX', games: p.games || 0,
-    best: { comp: best.comp.score, libre: best.libre.score },
+    best: { comp: bestOf(p, 'comp').score, libre: bestOf(p, 'libre').score, tiempo: bestOf(p, 'tiempo').score },
+    skin: p.skin || null,
     achievements: p.achievements || {}, hasRecovery: !!p.recovery,
     week: { best: wk ? wk.best : 0, nextInMs: social.msToNextWeek() },
     clan, badges: { ...(await social.badges(p._id)), clanRequests },
@@ -208,6 +210,16 @@ function readJson(req) {
   });
 }
 
+// Marca qué filas del ranking tienen repetición guardada (para mostrar el botón ▶)
+async function markReplays(mode, rows, day) {
+  if (!REPLAY_MODES.includes(mode) || !rows.length) return rows;
+  const names = [...new Set(rows.map((r) => r.name))];
+  const have = await store.col('repeticiones').find({ mode, name: { $in: names }, ...(mode === 'daily' ? { day } : {}) });
+  const set = new Set(have.map((h) => h.name));
+  for (const r of rows) r.replay = set.has(r.name);
+  return rows;
+}
+
 // ---------- Fase 2: amigos, retos, clanes y panel de administración ----------
 const social = createSocial({ store, send, cleanName });
 const clans = createClans({ store, social });
@@ -225,7 +237,7 @@ const admin = createAdmin({ store, send, rateLimit, clientIp, readCookie, hooks:
   liveInfo: () => ({ openGames: sessions.size, uptimeMin: Math.round((Date.now() - START_TIME) / 60000),
     store: store.name, memoryMb: Math.round(process.memoryUsage().rss / 1048576) }),
   adminPlayerView: (p) => ({ id: p._id, name: p.name, region: p.region || 'XX', games: p.games || 0,
-    comp: p.best ? p.best.comp.score : 0, libre: p.best ? p.best.libre.score : 0, createdAt: p.createdAt || 0,
+    comp: bestOf(p, 'comp').score, libre: bestOf(p, 'libre').score, createdAt: p.createdAt || 0,
     hasRecovery: !!p.recovery, devices: (p.keyHashes || []).length, clanRole: p.clan ? p.clan.role : null,
     level: Meta.levelInfo(p.xp || 0).level, scraps: p.scraps || 0 }),
   async playerAction(action, p, body) {
@@ -288,7 +300,7 @@ async function rankingOf(mode, region, meName) {
     return { mode, region, day, world: { top: wTop, ...wInfo, myScore: meE ? meE.best : 0 },
       country: { ...country, myScore: meE ? meE.best : 0 } };
   }
-  const myScore = meP ? meP.best[mode].score : 0;
+  const myScore = meP ? bestOf(meP, mode).score : 0;
   const world = { top: await store.ranking(mode, null, RANK_LIMIT), ...(await store.rankInfo(mode, null, meP)), myScore };
   const country = region !== 'XX'
     ? { top: await store.ranking(mode, region, RANK_LIMIT), ...(await store.rankInfo(mode, region, meP && meP.region === region ? meP : null)), myScore }
@@ -305,7 +317,24 @@ async function handleApi(req, res, url) {
     const mode = cleanRankMode(url.searchParams.get('mode'));
     const region = cleanRegion(url.searchParams.get('region') || '');
     const me = cleanName(url.searchParams.get('me') || '');
-    return send(res, 200, await rankingOf(mode, region, me));
+    const out = await rankingOf(mode, region, me);
+    await markReplays(mode, out.world.top, out.day);
+    await markReplays(mode, out.country.top, out.day);
+    return send(res, 200, out);
+  }
+
+  // Repetición del récord de un jugador (para verla desde el ranking)
+  if (req.method === 'GET' && url.pathname === '/api/replay') {
+    if (!rateLimit(ip, 'replay', 60, 60000)) return send(res, 429, { error: 'Demasiadas peticiones' });
+    const mode = REPLAY_MODES.includes(url.searchParams.get('mode')) ? url.searchParams.get('mode') : 'comp';
+    const name = cleanName(url.searchParams.get('name') || '');
+    const p = name ? await store.getPlayerByName(name) : null;
+    if (!p) return send(res, 404, { error: 'Ese jugador no existe.' });
+    const rid = mode === 'daily' ? `daily:${dayKey()}:${p._id}` : `${mode}:${p._id}`;
+    const rp = await store.col('repeticiones').get(rid);
+    if (!rp) return send(res, 404, { error: 'No hay repetición guardada de ese récord.' });
+    return send(res, 200, { name: p.name, region: p.region, mode: rp.mode, seed: rp.seed, inputs: rp.inputs, ticks: rp.ticks,
+      score: rp.score, length: rp.length, at: rp.at, hat: rp.hat, skin: rp.skin });
   }
 
   // Para mantener el servidor despierto (lo llama una tarea programada)
@@ -485,7 +514,7 @@ async function handleApi(req, res, url) {
       prevP = t;
     }
 
-    const r = Core.replay(sess.seed, inputs, ticks, pauses);
+    const r = Core.replay(sess.seed, inputs, ticks, pauses, { timed: mode === 'tiempo' });
     if (!r.ok) {
       console.warn(`[rechazado] ${player.name} ip=${ip}: ${r.error}`);
       return send(res, 400, { error: 'Partida no válida' });
@@ -522,10 +551,10 @@ async function handleApi(req, res, url) {
       ranks = { world: w.rank, worldTotal: w.total, country: c.rank, countryTotal: c.total };
       daily = { day: sess.day, triesLeft: DAILY_TRIES - (e2 ? e2.tries : DAILY_TRIES) };
     } else {
-      prevBest = player.best[mode].score;
+      prevBest = bestOf(player, mode).score;
       record = r.score > 0 && await store.setBestIfHigher(player._id, mode, r.score, r.length, now);
-      if (record) player.best[mode] = { score: r.score, len: r.length, at: now };
-      best = player.best[mode].score;
+      if (record) player.best = { ...player.best, [mode]: { score: r.score, len: r.length, at: now } };
+      best = bestOf(player, mode).score;
       const w = await store.rankInfo(mode, null, player);
       const c = player.region !== 'XX' ? await store.rankInfo(mode, player.region, player) : { rank: null, total: 0 };
       ranks = { world: w.rank, worldTotal: w.total, country: c.rank, countryTotal: c.total };
@@ -540,17 +569,26 @@ async function handleApi(req, res, url) {
 
     // Logros (con los datos que el servidor mismo calculó)
     const g = { score: r.score, length: r.length, eaten: r.eaten, golds: r.golds, powers: r.powers || 0,
-      ms: r.minDurationMs, pauses: pauses.length, mode, maxSpeed: Core.CONFIG.BASE_MS / Core.baseTickMs(r.eaten) };
+      ms: r.minDurationMs, pauses: pauses.length, mode, maxSpeed: Core.CONFIG.BASE_MS / Core.baseTickMs(r.eaten),
+      maxCombo: r.maxCombo || 0, portals: r.portals || 0, timeUp: !!r.timeUp };
     const newAch = Meta.newAchievements(g, { ...player, games });
     await store.updatePlayer(player._id, {}, { games: 1 });
     const prog = await progress.onFinish(player, g, now);        // experiencia, recortes, misiones, temporada
     if (newAch.length) await store.addAchievements(player._id, Object.fromEntries(newAch.map((id) => [id, now])));
+    // Repetición de los récords (se puede ver desde el ranking)
+    if (record && REPLAY_MODES.includes(mode)) {
+      const rid = mode === 'daily' ? `daily:${sess.day}:${player._id}` : `${mode}:${player._id}`;
+      await store.col('repeticiones').update({ _id: rid }, { $set: { mode, day: sess.day || null, pid: player._id,
+        name: player.name, region: player.region, seed: sess.seed, inputs, ticks, score: r.score, length: r.length,
+        at: now, hat: player.hat || null, skin: player.skin || null } }, { upsert: true });
+    }
     await store.addGame({ pid: player._id, name: player.name, region: player.region, mode, day: sess.day,
       score: r.score, length: r.length, eaten: r.eaten, golds: r.golds, powers: r.powers || 0,
       ms: r.minDurationMs, pauses: pauses.length, at: now });
 
     return send(res, 200, {
       mode, score: r.score, length: r.length, eaten: r.eaten, golds: r.golds, powers: r.powers || 0, ticks,
+      maxCombo: r.maxCombo || 0, portals: r.portals || 0, timeUp: !!r.timeUp,
       best, prevBest, record, ranks, daily, duel, week, newAchievements: newAch, progress: prog,
     });
   }
@@ -561,7 +599,8 @@ async function handleApi(req, res, url) {
 // ---------- Archivos estáticos ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+  '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json',
+  '.json': 'application/json; charset=utf-8' };
 
 function serveStatic(req, res, url) {
   let file;

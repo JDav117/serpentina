@@ -7,15 +7,25 @@
   const N = W * H;
   const $ = (id) => document.getElementById(id);
   const App = window.SerpApp = window.SerpApp || {};    // funciones compartidas con social.js y clan.js
+  // Ícono del set propio (public/index.html → <symbol id="i-...">)
+  function icon(id) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'ic'); svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(NS, 'use'); use.setAttribute('href', '#i-' + id); svg.append(use);
+    return svg;
+  }
+  const MODE_ICON = { comp: 'trophy', libre: 'balloon', daily: 'calendar', duel: 'swords', tiempo: 'stopwatch' };
+  function setModeLabel(el, m, text) { el.textContent = ''; el.append(icon(MODE_ICON[m] || 'trophy'), ' ' + text); }
   const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const PAUSE_MS = Core.CONFIG.PAUSE_MAX_MS;          // competitivo y reto
   const LIBRE_PAUSE_MS = 60 * 60 * 1000;              // libre: hasta 1 hora
   const MODE_INFO = {
-    comp:  { chip: '🏆', tag: '🏆 Competitivo', name: 'competitivo' },
-    libre: { chip: '🎈 Libre', tag: '🎈 Libre', name: 'libre' },
-    daily: { chip: '📅 Reto', tag: '📅 Reto del día', name: 'del reto de hoy' },
-    duel:  { chip: '⚔️ Reto', tag: '⚔️ Reto a un amigo', name: 'del reto' },
+    comp:  { chip: '', tag: 'Competitivo', name: 'competitivo' },
+    libre: { chip: 'Libre', tag: 'Libre', name: 'libre' },
+    daily: { chip: 'Reto', tag: 'Reto del día', name: 'del reto de hoy' },
+    duel:  { chip: 'Reto', tag: 'Reto a un amigo', name: 'del reto' },
+    tiempo: { chip: 'Contrarreloj', tag: 'Contrarreloj', name: 'de contrarreloj' },
   };
   let duelInfo = null;
   let myHat = null;
@@ -64,12 +74,16 @@
   })();
   // País del jugador: se detecta solo y queda fijo al registrarse (lo guarda el servidor)
   let REGION = DETECTED;
-  const countryName = (cc) => CC_NAME[cc] || (cc === 'XX' ? 'el mundo' : cc);
+  const LOCALE = window.SerpI18n ? SerpI18n.locale : 'es-CO';
+  const T = (txt) => (window.SerpI18n ? SerpI18n.t(txt) : txt);
+  let regionNames = null;
+  try { if (LOCALE !== 'es-CO') regionNames = new Intl.DisplayNames([LOCALE], { type: 'region' }); } catch {}
+  const countryName = (cc) => (cc === 'XX' ? T('el mundo') : (regionNames && /^[A-Z]{2}$/.test(cc) ? regionNames.of(cc) : CC_NAME[cc]) || cc);
   // Bandera emoji a partir del código (CO → 🇨🇴). La fuente "Banderas" la dibuja también en Windows.
   const flag = (cc) => (/^[A-Z]{2}$/.test(cc || '') && cc !== 'XX'
     ? String.fromCodePoint(...[...cc].map((c) => 0x1F1E6 + c.charCodeAt(0) - 65)) : '🌍');
   const regionLabel = (cc) => (cc === 'XX' ? '🌍 Mundo' : flag(cc) + ' ' + countryName(cc));
-  const fmtN = (n) => Number(n || 0).toLocaleString('es-CO');
+  const fmtN = (n) => Number(n || 0).toLocaleString(LOCALE);
 
   // ---------- Jugador guardado ----------
   const STORE = 'culebrita_player_v1';
@@ -79,6 +93,12 @@
   if (me && me.regionLocked && me.region) REGION = me.region;
   let muted = false;
   try { muted = localStorage.getItem('serpentina_mute') === '1'; } catch {}
+  // Ajustes: música, vibración, flechas en pantalla, idioma
+  const touchDevice = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const settings = { music: true, vib: true, dpad: touchDevice, lang: window.SerpI18n ? SerpI18n.lang : 'es' };
+  try { Object.assign(settings, JSON.parse(localStorage.getItem('serpentina_settings') || '{}')); } catch {}
+  const saveSettings = () => { try { localStorage.setItem('serpentina_settings', JSON.stringify(settings)); } catch {} };
+  function vib(pattern) { if (settings.vib && navigator.vibrate) { try { navigator.vibrate(pattern); } catch {} } }
 
   async function api(path, body) {
     const opt = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
@@ -92,7 +112,7 @@
 
   // ---------- Pantallas ----------
   const SCREENS = ['scrRegister', 'scrRecover', 'scrCode', 'scrHome', 'scrPause', 'scrOver', 'scrAch', 'scrSkins',
-    'scrRanking', 'scrAccount'];
+    'scrRanking', 'scrAccount', 'scrSettings'];
   const extraScreens = (ids) => { for (const id of ids) if (!SCREENS.includes(id)) SCREENS.push(id); };
   let screen = null;
   function show(id) {
@@ -138,7 +158,14 @@
       who.addEventListener('click', () => App.openProfile && App.openProfile(row.name, () => openRanking()));
       nm.append(who);
       const sc = document.createElement('b'); sc.className = 'sc'; sc.textContent = fmtN(row.score);
-      li.append(rk, nm, sc); ol.append(li);
+      li.append(rk, nm, sc);
+      if (row.replay) {
+        const pl = document.createElement('button'); pl.type = 'button'; pl.className = 'rk-play';
+        pl.title = 'Ver la repetición de ' + row.name; pl.setAttribute('aria-label', pl.title); pl.textContent = '▶';
+        pl.addEventListener('click', () => watchReplay(row.name, rkMode, () => openRanking()));
+        li.append(pl);
+      }
+      ol.append(li);
     });
   }
   function meLine(el, info, isCountry) {
@@ -192,10 +219,11 @@
   // ---------- Perfil y reto del día ----------
   let profile = null;
   let mode = 'comp', lastMode = 'comp';
-  const bestMax = (prof) => (prof && prof.best ? Math.max(prof.best.comp || 0, prof.best.libre || 0) : 0);
+  const bestMax = (prof) => (prof && prof.best ? Math.max(prof.best.comp || 0, prof.best.libre || 0, prof.best.tiempo || 0) : 0);
   function updateHomeBests() {
     $('homeBestComp').textContent = fmtN(profile ? profile.best.comp : 0);
     $('homeBestLibre').textContent = fmtN(profile ? profile.best.libre : 0);
+    $('homeBestTiempo').textContent = fmtN(profile ? profile.best.tiempo || 0 : 0);
   }
   async function loadProfile() {
     if (!me) return;
@@ -210,6 +238,8 @@
       updateAchCount();
       updateBadges();
       updateProgressUI();
+      const srv = profile.skin && Meta.SKINS.find((k) => k.id === profile.skin);
+      if (srv && srv.id !== skin.id && isUnlocked(srv, profile)) { skin = srv; try { localStorage.setItem('serpentina_skin', skin.id); } catch {} }
       if (!isUnlocked(skin, profile)) { skin = Meta.SKINS[0]; try { localStorage.setItem('serpentina_skin', skin.id); } catch {} }
     } catch (err) {
       if (err.status === 401) { forgetMe(); goHome(); toast('Tu sesión en este equipo se cerró. Entra con tu código.'); }
@@ -272,7 +302,7 @@
       const ic = document.createElement('span'); ic.className = 'ach-icon'; ic.textContent = a.icon;
       const nm = document.createElement('b'); nm.textContent = a.name;
       const d = document.createElement('span'); d.className = 'd';
-      d.textContent = have[a.id] ? a.desc + ' Ganado el ' + new Date(have[a.id]).toLocaleDateString('es-CO') + '.' : a.desc;
+      d.textContent = have[a.id] ? a.desc + ' Ganado el ' + new Date(have[a.id]).toLocaleDateString(LOCALE) + '.' : a.desc;
       li.append(ic, nm, d); ul.append(li);
     }
     show('scrAch');
@@ -306,8 +336,13 @@
   $('btnAch').addEventListener('click', openAchievements);
 
   // ---------- Colores de serpiente ----------
-  const isUnlocked = (k, prof) => Meta.skinUnlocked(k, bestMax(prof), prof && prof.achievements);
+  const ownedSkins = (prof) => Object.fromEntries(((prof && prof.progress && prof.progress.skins) || []).map((id) => [id, 1]));
+  const isUnlocked = (k, prof) => Meta.skinUnlocked(k, bestMax(prof), prof && prof.achievements, ownedSkins(prof));
   function unlockText(k) {
+    if (k.unlock.price) {
+      const lvl = profile && profile.progress ? profile.progress.level : 1;
+      return lvl < (k.unlock.level || 0) ? `🔒 Nivel ${k.unlock.level} · ✂️ ${fmtN(k.unlock.price)}` : `✂️ ${fmtN(k.unlock.price)}`;
+    }
     if (k.unlock.ach) {
       const a = Meta.ACHIEVEMENTS.find((x) => x.id === k.unlock.ach);
       return `🔒 Gana el logro ${a ? a.name : k.unlock.ach}`;
@@ -339,6 +374,23 @@
         btn.addEventListener('click', () => {
           skin = k; try { localStorage.setItem('serpentina_skin', k.id); } catch {}
           beep(880, 0.08); openSkins();
+          if (me) api('/api/shop/equip-skin', { playerId: me.playerId, key: me.key, id: k.id }).catch(() => {});
+        });
+        li.append(btn);
+      } else if (k.unlock.price && (!profile || !profile.progress || profile.progress.level >= (k.unlock.level || 0))) {
+        const have = profile && profile.progress ? profile.progress.scraps : 0;
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-small ' + (have >= k.unlock.price ? 'btn-green' : 'btn-white');
+        btn.textContent = `✂️ ${fmtN(k.unlock.price)}`;
+        btn.addEventListener('click', async () => {
+          if (have < k.unlock.price) { toast(`Te faltan ${fmtN(k.unlock.price - have)} recortes.`); return; }
+          btn.disabled = true;
+          try {
+            await api('/api/shop/buy-skin', { playerId: me.playerId, key: me.key, id: k.id });
+            skin = k; try { localStorage.setItem('serpentina_skin', k.id); } catch {}
+            toast(`¡Compraste el color ${k.name}!`); beep(988, 0.1, 0.05, 'triangle');
+            await loadProfile(); openSkins();
+          } catch (err) { toast(err.message); btn.disabled = false; }
         });
         li.append(btn);
       } else {
@@ -484,9 +536,10 @@
   }
   function updateMute() {
     for (const id of ['btnMuteHud', 'btnMuteHome']) {
-      $(id).textContent = muted ? '🔇' : '🔊';
+      $(id).textContent = ''; $(id).append(icon(muted ? 'mute' : 'sound'));
       $(id).setAttribute('aria-pressed', String(muted));
     }
+    if (window.SerpMusic) SerpMusic.setMuted(muted);
   }
   for (const id of ['btnMuteHud', 'btnMuteHome']) {
     $(id).addEventListener('click', () => {
@@ -495,6 +548,45 @@
     });
   }
   updateMute();
+
+  // ---------- Ajustes ----------
+  function paintSettings() {
+    const sw = (id, on) => { $(id).classList.toggle('on', on); $(id).setAttribute('aria-checked', String(on)); };
+    sw('setSound', !muted); sw('setMusic', settings.music); sw('setVib', settings.vib); sw('setDpad', settings.dpad);
+    for (const b of document.querySelectorAll('[data-lang]')) b.classList.toggle('active', b.dataset.lang === settings.lang);
+    $('setVibNote').textContent = navigator.vibrate ? '' : 'Tu navegador no permite vibración (en iPhone no está disponible).';
+    $('installBox').classList.toggle('hidden', !installEvent && !isIOS());
+    if (isIOS() && !installEvent) { $('installText').textContent = 'En iPhone: toca Compartir y luego "Agregar a pantalla de inicio".'; $('btnInstall').classList.add('hidden'); }
+  }
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.navigator.standalone;
+  let installEvent = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
+  $('btnInstall').addEventListener('click', async () => {
+    if (!installEvent) return;
+    installEvent.prompt();
+    try { await installEvent.userChoice; } catch {}
+    installEvent = null; paintSettings();
+  });
+  $('btnSettings').addEventListener('click', () => { paintSettings(); show('scrSettings'); });
+  $('setSound').addEventListener('click', () => { muted = !muted; try { localStorage.setItem('serpentina_mute', muted ? '1' : '0'); } catch {} updateMute(); paintSettings(); });
+  $('setMusic').addEventListener('click', () => { settings.music = !settings.music; saveSettings(); paintSettings();
+    if (window.SerpMusic) { if (settings.music && !muted) SerpMusic.preview(); else SerpMusic.stop(); } });
+  $('setVib').addEventListener('click', () => { settings.vib = !settings.vib; saveSettings(); paintSettings(); vib(40); });
+  $('setDpad').addEventListener('click', () => { settings.dpad = !settings.dpad; saveSettings(); paintSettings(); });
+  for (const b of document.querySelectorAll('[data-lang]')) {
+    b.addEventListener('click', () => {
+      if (settings.lang === b.dataset.lang) return;
+      settings.lang = b.dataset.lang; saveSettings();
+      location.reload();                                  // vuelve a cargar con el idioma nuevo
+    });
+  }
+  $('btnTutoAgain').addEventListener('click', () => App.openTutorial && App.openTutorial(() => { paintSettings(); show('scrSettings'); }));
+  $('btnHowto').addEventListener('click', () => App.openTutorial && App.openTutorial(goHome));
+
+  // Instalar como app (sin conexión muestra al menos la portada)
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+  }
 
   // ---------- Canvas ----------
   const cv = $('game'), ctx = cv.getContext('2d');
@@ -542,13 +634,16 @@
   const segColor = (ringIdx) => skin.colors[(ringIdx >> 1) % skin.colors.length];
   function lerpCell(a, b, t) {
     const [ax, ay] = cxy(a), [bx, by] = cxy(b);
-    return [ax + wrapD(bx - ax, W) * t, ay + wrapD(by - ay, H) * t];
+    const dx = wrapD(bx - ax, W), dy = wrapD(by - ay, H);
+    if (Math.abs(dx) + Math.abs(dy) > 1) return [bx, by];        // saltó por un portal
+    return [ax + dx * t, ay + dy * t];
   }
 
   // ---------- Controles ----------
   const KEYS = { ArrowRight: 0, KeyD: 0, ArrowDown: 1, KeyS: 1, ArrowLeft: 2, KeyA: 2, ArrowUp: 3, KeyW: 3 };
   window.addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT') return;
+    if (watching) { if (e.code === 'Escape') { e.preventDefault(); stopReplay(); } return; }
     if (e.code in KEYS) { e.preventDefault(); pushDir(KEYS[e.code]); return; }
     if (e.code === 'KeyP' || e.code === 'Escape') {
       e.preventDefault();
@@ -571,6 +666,11 @@
       touch = { x: t.clientX, y: t.clientY };
     }
   }, { passive: true });
+  // Flechas en pantalla (celular)
+  for (const b of document.querySelectorAll('#dpad button')) {
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); pushDir(Number(b.dataset.d)); vib(6); });
+  }
+  function updateDpad() { $('dpad').classList.toggle('hidden', !(settings.dpad && running && !watching)); }
   function pushDir(d) {
     if (!running) return;
     const lastD = queue.length ? queue[queue.length - 1] : game.dir;
@@ -581,13 +681,14 @@
   $('btnComp').addEventListener('click', () => startGame('comp'));
   $('btnLibre').addEventListener('click', () => startGame('libre'));
   $('btnDaily').addEventListener('click', () => startGame('daily'));
+  $('btnTiempo').addEventListener('click', () => startGame('tiempo'));
   $('btnAgain').addEventListener('click', () => {
     if (lastMode === 'duel') return startGame('comp');
     if (lastMode !== 'daily') return startGame(lastMode);
     startGame(profile && profile.daily.triesLeft > 0 ? 'daily' : 'comp');
   });
   function setPlayDisabled(v) {
-    for (const id of ['btnComp', 'btnLibre', 'btnAgain']) $(id).disabled = v;
+    for (const id of ['btnComp', 'btnLibre', 'btnTiempo', 'btnAgain']) $(id).disabled = v;
     if (v) $('btnDaily').disabled = true; else updateDailyButton();
   }
   $('btnHome').addEventListener('click', goHome);
@@ -609,11 +710,15 @@
     cd.classList.add('hidden');
   }
 
+  const PORTAL_COLORS = ['#8a4bff', '#38c6f4', '#ff5fa2', '#18c96b', '#ff8a00', '#2d5bff'];
+
   // ---------- Partida ----------
   async function startGame(m, opts = {}) {
-    if (starting || running || paused || finishing) return;
+    if (starting || running || paused || finishing || watching) return;
     if (!me) return goHome();
-    mode = ['daily', 'libre', 'duel'].includes(m) ? m : 'comp';
+    let seen = true; try { seen = localStorage.getItem('serpentina_tuto') === '1'; } catch {}
+    if (!seen && App.openTutorial) return App.openTutorial(() => startGame(m, opts));
+    mode = ['daily', 'libre', 'duel', 'tiempo'].includes(m) ? m : 'comp';
     duelInfo = mode === 'duel' ? { id: opts.duelId, opponent: opts.opponent || 'tu amigo' } : null;
     starting = true;
     setPlayDisabled(true);
@@ -627,7 +732,7 @@
     }
     lastMode = mode;
     if (mode === 'daily' && profile) { profile.daily.triesLeft = session.triesLeft; profile.daily.tries = 3 - session.triesLeft; }
-    $('hudMode').textContent = mode === 'duel' ? '⚔️ vs ' + duelInfo.opponent : MODE_INFO[mode].chip;
+    setModeLabel($('hudMode'), mode, mode === 'duel' ? 'vs ' + duelInfo.opponent : MODE_INFO[mode].chip);
     game = Core.createGame(session.seed);
     buildMinimapRocks();
     inputs = []; queue = []; particles = []; popups = []; confetti = [];
@@ -635,9 +740,12 @@
     pauseTicks = []; earnedPauses = Core.CONFIG.PAUSES_START; updatePauseChip();
     prevHead = game.body[game.head]; prevTail = game.body[game.tail];
     hideOverlay(); updateHud(); updatePowersHud();
+    $('hudTimeNote').classList.toggle('hidden', mode !== 'tiempo'); updateTimeHud();
     await countdown(['3', '2', '1', '¡Ya!']);
     starting = false; setPlayDisabled(false);
     running = true; last = performance.now();
+    updateDpad();
+    if (settings.music && window.SerpMusic) SerpMusic.start();
   }
 
   function updatePauseChip() {
@@ -657,6 +765,7 @@
     }
     running = false; paused = true; queue = [];
     pauseTicks.push(game.tick); updatePauseChip();
+    updateDpad(); if (window.SerpMusic) SerpMusic.stop();
     const limit = mode === 'libre' ? LIBRE_PAUSE_MS : PAUSE_MS;
     if (mode === 'libre') {
       $('pauseInfo').textContent = 'Pausa libre: vuelve cuando quieras, tienes hasta 1 hora.';
@@ -684,6 +793,7 @@
     hideOverlay();
     await countdown(['3', '2', '1']);
     starting = false; running = true; last = performance.now();
+    updateDpad(); if (settings.music && window.SerpMusic) SerpMusic.start();
   }
 
   document.addEventListener('visibilitychange', () => {
@@ -696,6 +806,9 @@
     running = false; paused = false; starting = false;
     clearInterval(pauseTimer);
     $('countdown').classList.add('hidden');
+    $('hudCombo').classList.add('hidden');
+    updateDpad();
+    if (window.SerpMusic) SerpMusic.stop();
 
     const payload = {
       playerId: me.playerId, key: me.key, sessionId: session.sessionId,
@@ -703,7 +816,16 @@
     };
     const request = game.tick > 0 ? api('/api/finish', payload) : Promise.reject(new Error('No alcanzaste a moverte'));
 
+    if (reason === 'time') {
+      beep(880, 0.12); setTimeout(() => beep(1175, 0.25, 0.06, 'triangle'), 130);
+      vib([40, 60, 40]);
+      $('burstText').textContent = '¡TIEMPO!';
+      $('burst').classList.remove('hidden');
+      await sleep(reduceMotion ? 300 : 900);
+      $('burst').classList.add('hidden');
+    }
     if (reason === 'dead') {
+      vib([90, 50, 140]);
       dead = true; explodeSnake();
       shake = reduceMotion ? 0 : 18; flash = 1;
       beep(120, 0.35, 0.08, 'sawtooth');
@@ -721,11 +843,11 @@
       return;
     }
 
-    const titles = { dead: '¡Chocaste!', quit: 'Partida terminada', timeout: 'Se acabó la pausa', hidden: 'Saliste del juego' };
+    const titles = { dead: '¡Chocaste!', quit: 'Partida terminada', timeout: 'Se acabó la pausa', hidden: 'Saliste del juego', time: '¡Se acabó el tiempo!' };
     const stamp = $('overStamp');
     stamp.textContent = titles[reason] || 'Fin';
     stamp.classList.remove('win');
-    $('overMode').textContent = mode === 'duel' ? '⚔️ Reto a ' + duelInfo.opponent : MODE_INFO[mode].tag;
+    setModeLabel($('overMode'), mode, mode === 'duel' ? 'Reto a ' + duelInfo.opponent : MODE_INFO[mode].tag);
     $('overAch').classList.add('hidden');
     lastShare = null; $('btnShare').classList.add('hidden');
     $('overProg').classList.add('hidden'); $('overProg').textContent = '';
@@ -877,31 +999,62 @@
         paperBurst(x + 0.5, y + 0.5, gold ? SNAKE_COLORS : ['#ff4b2b', '#ffd400'], gold ? 26 : (ev.pulled ? 6 : 10));
         popups.push({ x: x + 0.5, y: y + 0.2, text: '+' + ev.pts, color: dbl ? '#8a4bff' : gold ? '#ffd400' : '#ff4b2b',
           life: 1, rot: (Math.random() - 0.5) * 0.5, small: ev.pulled });
+        if (ev.combo > combo && !ev.pulled) {
+          popups.push({ x: x + 0.5, y: y - 0.7, text: 'COMBO x' + ev.combo, color: '#ff5fa2', life: 1.2, rot: -0.15 });
+          comboFlash = 1;
+        }
+        combo = ev.combo;
         sound = sound || (gold ? 'gold' : 'eat');
       } else if (ev.t === 'power') {
         const info = POWER_INFO[ev.p];
         paperBurst(x + 0.5, y + 0.5, [info.color, '#ffffff', '#ffd400'], 22);
-        popups.push({ x: x + 0.5, y: y - 0.3, text: info.name, color: info.color, life: 1.3, rot: (Math.random() - 0.5) * 0.3 });
+        popups.push({ x: x + 0.5, y: y - 0.3, text: T(info.name), color: info.color, life: 1.3, rot: (Math.random() - 0.5) * 0.3 });
         sound = 'power';
+      } else if (ev.t === 'portal') {
+        const [ox, oy] = cxy(ev.o);
+        paperBurst(x + 0.5, y + 0.5, PORTAL_COLORS, 14); paperBurst(ox + 0.5, oy + 0.5, PORTAL_COLORS, 14);
+        popups.push({ x: ox + 0.5, y: oy - 0.4, text: T('¡Zuum!'), color: '#8a4bff', life: 1, rot: 0.1 });
+        sound = sound || 'portal';
       } else if (ev.t === 'shield') {
         paperBurst(x + 0.5, y + 0.5, ['#c8a27a', '#a8805a', '#ffffff'], 18);
-        popups.push({ x: x + 0.5, y: y - 0.3, text: '¡CRACK!', color: '#c8a27a', life: 1.2, rot: -0.2 });
+        popups.push({ x: x + 0.5, y: y - 0.3, text: T('¡CRACK!'), color: '#c8a27a', life: 1.2, rot: -0.2 });
         if (!reduceMotion) shake = Math.max(shake, 7);
         clearMinimapRock(ev.i);
         sound = 'shield';
       }
     }
-    if (sound === 'gold') beep(1200, 0.08, 0.05, 'triangle');
-    else if (sound === 'eat') beep(660, 0.08, 0.05);
+    if (sound === 'gold') { beep(1200 + combo * 60, 0.08, 0.05, 'triangle'); vib(20); }
+    else if (sound === 'eat') { beep(660 + combo * 70, 0.08, 0.05); vib(8); }
+    else if (sound === 'portal') { beep(300, 0.12, 0.05, 'sine'); setTimeout(() => beep(900, 0.12, 0.05, 'sine'), 90); vib(15); }
     else if (sound === 'power') { beep(520, 0.08, 0.05, 'triangle'); setTimeout(() => beep(780, 0.08, 0.05, 'triangle'), 80); setTimeout(() => beep(1040, 0.12, 0.05, 'triangle'), 160); }
-    else if (sound === 'shield') beep(180, 0.2, 0.08, 'sawtooth');
+    else if (sound === 'shield') { beep(180, 0.2, 0.08, 'sawtooth'); vib(60); }
+    if (sound === 'power') vib([15, 30, 15]);
+    if (game.tick - game.lastEatTick > Core.CONFIG.COMBO_TICKS) combo = 0;
+    updateComboHud();
     if (game.events.length) updateHud(true);
     updatePowersHud();
     const allowed = Core.pausesAllowed(game.elapsedMs);
-    if (mode !== 'libre' && allowed > earnedPauses) {
+    if (mode === 'tiempo') updateTimeHud();
+    if (!watching && mode !== 'libre' && allowed > earnedPauses) {
       earnedPauses = allowed; updatePauseChip();
       toast('⏸ ¡Ganaste una pausa extra!'); beep(990, 0.1, 0.04, 'triangle');
     }
+  }
+  // Combo: se ve mientras dura la racha, con una barrita que se vacía
+  let combo = 0, comboFlash = 0;
+  function updateComboHud() {
+    const el = $('hudCombo');
+    if (!game || combo < 1 || watching === 'ended') { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    $('hudComboN').textContent = 'x' + combo;
+    const left = 1 - (game.tick - game.lastEatTick) / Core.CONFIG.COMBO_TICKS;
+    $('hudComboBar').style.transform = `scaleX(${Math.max(0, left)})`;
+  }
+  function updateTimeHud() {
+    if (!game || mode !== 'tiempo') return;
+    const ms = Core.timeLeftMs(game), sec = Math.ceil(ms / 1000);
+    $('hudTime').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    $('hudTimeNote').classList.toggle('hurry', sec <= 10);
   }
   function updatePowersHud() {
     for (const el of document.querySelectorAll('.pw')) {
@@ -928,16 +1081,87 @@
       if (dt > 1000) dt = 1000;
       acc += dt;
       let n = 0;
-      while (game.alive && n < 12) {
+      const timeUp = () => mode === 'tiempo' && Core.timeLeftMs(game) <= 0;
+      while (game.alive && n < 12 && !timeUp()) {
         const ms = Core.tickMs(game);
         if (acc < ms) break;
         acc -= ms; doTick(); n++;
       }
-      alpha = game.alive ? Math.min(1, acc / Core.tickMs(game)) : 1;
+      alpha = game.alive && !timeUp() ? Math.min(1, acc / Core.tickMs(game)) : 1;
       if (!game.alive) endGame('dead');
+      else if (timeUp()) endGame('time');
+    } else if (watching === 'play') {
+      let dt = now - last; last = now;
+      if (dt > 1000) dt = 1000;
+      acc += dt * replay.speed;
+      let n = 0;
+      while (game.alive && game.tick < replay.ticks && n < 40) {
+        const ms = Core.tickMs(game);
+        if (acc < ms) break;
+        acc -= ms;
+        if (replay.k < replay.inputs.length && replay.inputs[replay.k][0] === game.tick) {
+          queue = [replay.inputs[replay.k][1]]; replay.k++;
+        }
+        doTick(); n++;
+      }
+      alpha = game.alive && game.tick < replay.ticks ? Math.min(1, acc / Core.tickMs(game)) : 1;
+      $('rpProgress').style.transform = `scaleX(${game.tick / replay.ticks})`;
+      if (!game.alive || game.tick >= replay.ticks) endReplay();
     }
+    if (comboFlash > 0) comboFlash = Math.max(0, comboFlash - 0.04);
+    if (running && combo > 0) updateComboHud();
     render(now);
   }
+
+  // ---------- Repeticiones (ver el récord de otro jugador) ----------
+  let watching = null, replay = null, savedLook = null;
+  async function watchReplay(name, rmode, back) {
+    if (running || starting || finishing || paused) return;
+    let d;
+    try { d = await api(`/api/replay?mode=${encodeURIComponent(rmode)}&name=${encodeURIComponent(name)}`); }
+    catch (err) { toast(err.message); return; }
+    savedLook = { skin, hat: myHat, mode };
+    skin = Meta.SKINS.find((k) => k.id === d.skin) || Meta.SKINS[0];
+    myHat = d.hat || null;
+    mode = d.mode;
+    replay = { ...d, k: 0, speed: 1, back: back || goHome };
+    game = Core.createGame(d.seed);
+    buildMinimapRocks();
+    queue = []; particles = []; popups = []; confetti = []; combo = 0;
+    shake = 0; flash = 0; acc = 0; alpha = 1; dead = false;
+    prevHead = game.body[game.head]; prevTail = game.body[game.tail];
+    $('rpName').textContent = `${d.name} · ${fmtN(d.score)} pts`;
+    for (const b of document.querySelectorAll('.rp-speed')) b.classList.toggle('active', b.dataset.s === '1');
+    $('replayBar').classList.remove('hidden'); $('rpEnd').classList.add('hidden');
+    hideOverlay(); $('hud').classList.add('replay');
+    $('hudTimeNote').classList.toggle('hidden', mode !== 'tiempo');
+    $('btnPause').classList.add('hidden');
+    updateHud(); updatePowersHud(); updateTimeHud();
+    watching = 'play'; last = performance.now();
+  }
+  function endReplay() {
+    watching = 'ended';
+    if (!game.alive) { explodeSnake(); shake = reduceMotion ? 0 : 10; }
+    $('rpEnd').classList.remove('hidden');
+  }
+  function stopReplay() {
+    if (!watching) return;
+    watching = null;
+    skin = savedLook.skin; myHat = savedLook.hat; mode = savedLook.mode;
+    $('replayBar').classList.add('hidden'); $('hud').classList.remove('replay'); $('btnPause').classList.remove('hidden');
+    game = null;
+    const back = replay.back; replay = null;
+    back();
+  }
+  for (const b of document.querySelectorAll('.rp-speed')) {
+    b.addEventListener('click', () => {
+      replay.speed = Number(b.dataset.s);
+      for (const x of document.querySelectorAll('.rp-speed')) x.classList.toggle('active', x === b);
+    });
+  }
+  $('rpExit').addEventListener('click', stopReplay);
+  $('rpAgain').addEventListener('click', () => { const r = replay; watching = null; skin = savedLook.skin; myHat = savedLook.hat; mode = savedLook.mode;
+    $('replayBar').classList.add('hidden'); watchReplay(r.name, r.mode, r.back); });
 
   // ---------- Papelitos ----------
   function paperBurst(x, y, colors, n) {
@@ -993,7 +1217,8 @@
 
     const halfX = Math.ceil(vw / cell / 2) + 2, halfY = Math.ceil(vh / cell / 2) + 2;
     const bx = Math.floor(camX), by = Math.floor(camY);
-    const rocks = [], foods = [], golds = [], pows = [];
+    const rocks = [], foods = [], golds = [], pows = [], portals = [];
+    const pairOf = (game || demoWorld).portalPair;
 
     // 1) papel de colores por zonas
     for (let gy = -halfY; gy <= halfY; gy++) {
@@ -1008,6 +1233,7 @@
         if (v === Core.ROCK) rocks.push(sx, sy);
         else if (v === Core.FOOD) foods.push(sx, sy);
         else if (v === Core.GOLD) golds.push(sx, sy);
+        else if (v === Core.PORTAL) portals.push(sx, sy, pairOf ? pairOf.get(wy * W + wx) : 0);
         else if (v >= Core.MAGNET) pows.push(sx, sy, v);
       }
     }
@@ -1039,6 +1265,20 @@
       const x = rocks[i] + 2, y = rocks[i + 1] + 2, s = cell - 3;
       ctx.fillStyle = '#c8a27a'; ctx.fillRect(x, y, s, s); ctx.strokeRect(x, y, s, s);
       ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x + s * 0.42, y + 2, s * 0.16, s - 4); // cinta de la caja
+    }
+
+    // 3b) portales: remolinos de papel del color de su pareja
+    for (let i = 0; i < portals.length; i += 3) {
+      const x = portals[i] + cell / 2, y = portals[i + 1] + cell / 2, col = PORTAL_COLORS[portals[i + 2] % PORTAL_COLORS.length];
+      const rot = reduceMotion ? 0 : now / 500;
+      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x + sh * 0.6, y + sh * 0.6, cell * 0.52, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, cell * 0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = '#000'; ctx.stroke();
+      ctx.lineWidth = Math.max(2, cell * 0.09); ctx.strokeStyle = '#fff';
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath(); ctx.arc(x, y, cell * (0.14 + k * 0.11), rot + k * 2.1, rot + k * 2.1 + Math.PI * 1.1); ctx.stroke();
+      }
+      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x, y, cell * 0.08, 0, Math.PI * 2); ctx.fill();
     }
 
     // 4) comida: stickers rojos
@@ -1263,10 +1503,11 @@
 
   // Puente para los módulos de amigos y clanes (public/social.js, public/clan.js)
   Object.assign(App, {
-    $, api, show, toast, flag, countryName, regionLabel, fmtN, untilText, extraScreens, goHome, loadProfile,
+    $, api, show, toast, flag, countryName, regionLabel, fmtN, untilText, extraScreens, goHome, loadProfile, LOCALE,
     startGame: (m, opts) => startGame(m, opts),
     achievementsList: () => Meta.ACHIEVEMENTS,
-    openSkins: () => openSkins(), setHat, updateProgressUI, headColor: () => skin.head,
+    openSkins: () => openSkins(), setHat, updateProgressUI, headColor: () => skin.head, icon, settings, beep,
+    skinsList: () => Meta.SKINS, POWER_COLORS: () => POWER_INFO,
   });
   // Datos que cambian: se leen siempre en vivo (Object.assign copiaría solo el valor de ahora)
   Object.defineProperties(App, {

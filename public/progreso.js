@@ -173,7 +173,7 @@
       ['Logros', `${d.achievements} de ${d.achievementsTotal}`], ['Retos ganados / perdidos', `${d.duels.wins} / ${d.duels.losses}`],
     ];
     for (const [k, v] of rows) { const x = el('div', k.startsWith('  ') ? 'sub' : ''); x.append(el('dt', null, k.trim()), el('dd', null, v)); dl.append(x); }
-    $('stNote').textContent = s.since ? `Los detalles se cuentan desde el ${new Date(s.since).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Juega una partida para empezar a contar.';
+    $('stNote').textContent = s.since ? `Los detalles se cuentan desde el ${new Date(s.since).toLocaleDateString(App.LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })}.` : 'Juega una partida para empezar a contar.';
     show('scrStats');
   }
   $('btnStats').addEventListener('click', () => openStats(() => $('btnAccount').click()));

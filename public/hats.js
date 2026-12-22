@@ -199,6 +199,102 @@
       star(-0.75, -0.55, 0.32 * tw(0), '#ffd400'); star(0.75, -0.55, 0.32 * tw(2), '#ffd400'); star(0, -0.95, 0.42 * tw(1), '#ffe866');
       rect(-0.95, -0.22, 0.95, 0.06, '#8a4bff', 0.1);
     },
+    // ---------- Fase 4 ----------
+    arepa() {
+      ell(0, -0.5, 0.95, 0.42, '#f6d98a');
+      for (const [a, b] of [[-0.45, -0.6], [0.1, -0.42], [0.45, -0.62], [-0.15, -0.72]]) ell(a, b, 0.12, 0.07, '#c98d00');
+      ell(0.15, -0.9, 0.42, 0.14, '#fff6c0', -0.15);
+    },
+    pescador() {
+      C.beginPath(); C.moveTo(px(-1.2), py(0.02)); C.lineTo(px(-0.75), py(-0.35)); C.lineTo(px(0.75), py(-0.35)); C.lineTo(px(1.2), py(0.02)); C.closePath(); done('#7fb069');
+      dome(0, -0.3, 0.75, 0.7, '#9ccc65');
+      line([[-0.75, -0.35], [0.75, -0.35]], 0.06, '#5a8a3a');
+    },
+    coronaflores() {
+      C.save(); C.lineWidth = 0.14 * U; C.strokeStyle = '#18c96b'; C.beginPath(); C.ellipse(px(0), py(-0.15), 0.95 * U, 0.4 * U, 0, Math.PI * 1.05, Math.PI * 1.95); C.stroke(); C.restore();
+      const F = [[-0.7, -0.35, '#ff5fa2'], [0, -0.62, '#ffd400'], [0.7, -0.35, '#38c6f4']];
+      for (const [cx, cy, col] of F) {
+        for (let k = 0; k < 5; k++) { const b = k * Math.PI * 0.4 - Math.PI / 2; circ(cx + Math.cos(b) * 0.2, cy + Math.sin(b) * 0.2, 0.17, col); }
+        circ(cx, cy, 0.13, '#fff6a6');
+      }
+    },
+    rana() {
+      dome(0, 0, 1.0, 0.95, '#18c96b');
+      for (const sx of [-0.5, 0.5]) { circ(sx, -0.85, 0.32, '#18c96b'); circ(sx, -0.88, 0.17, '#fff'); C.fillStyle = INK; C.beginPath(); C.arc(px(sx), py(-0.86), 0.08 * U, 0, 7); C.fill(); }
+      C.save(); C.lineWidth = 0.07 * U; C.strokeStyle = INK; C.beginPath(); C.arc(px(0), py(-0.35), 0.35 * U, 0.2, Math.PI - 0.2); C.stroke(); C.restore();
+    },
+    cactus() {
+      poly([[-0.5, 0.02], [0.5, 0.02], [0.4, -0.5], [-0.4, -0.5]], '#e07a4a');
+      rect(-0.55, -0.62, 0.55, -0.42, '#c45f33', 0.05);
+      rect(-0.2, -1.5, 0.2, -0.6, '#3aa655', 0.2);
+      rect(0.18, -1.2, 0.48, -1.02, '#3aa655', 0.08); rect(0.32, -1.45, 0.5, -1.05, '#3aa655', 0.1);
+      circ(0, -1.55, 0.12, '#ff5fa2');
+    },
+    safari() {
+      ell(0, 0, 1.45, 0.3, '#d9c08a');
+      dome(0, -0.05, 0.78, 0.8, '#e6d3a3');
+      rect(-0.78, -0.35, 0.78, -0.12, '#8a6a3a', 0.03);
+    },
+    robin() {
+      C.beginPath(); C.moveTo(px(-1.05), py(0.02)); C.quadraticCurveTo(px(-0.3), py(-1.2), px(1.15), py(-0.45)); C.lineTo(px(0.95), py(0.02)); C.closePath(); done('#2e8b57');
+      C.beginPath(); C.moveTo(px(0.1), py(-0.55)); C.quadraticCurveTo(px(0.4), py(-1.6), px(-0.2), py(-1.75)); C.quadraticCurveTo(px(0.2), py(-1.1), px(0.1), py(-0.55)); C.closePath(); done('#ff4b2b');
+      line([[0.05, -0.6], [-0.12, -1.6]], 0.04, '#7a1a0a');
+    },
+    marinero() {
+      rect(-0.95, -0.95, 0.95, -0.15, '#ffffff', 0.25);
+      rect(-0.95, -0.32, 0.95, 0.02, '#24243e', 0.05);
+      ell(0.35, 0.05, 0.75, 0.16, '#24243e');
+      star(0, -0.6, 0.22, '#ffd400');
+    },
+    bombero() {
+      ell(0, 0.02, 1.25, 0.24, '#c92a12');
+      dome(0, -0.02, 0.9, 1.0, '#ff4b2b');
+      for (const xx of [-0.45, 0, 0.45]) line([[xx, -0.95], [xx * 1.2, -0.08]], 0.05, '#c92a12');
+      poly([[-0.25, -0.35], [0.25, -0.35], [0.3, -0.85], [-0.3, -0.85]], '#ffd400');
+    },
+    pollito(t) {
+      const b = Math.abs(Math.sin((t || 0) / 300)) * 0.06;
+      circ(0, -0.6 - b, 0.55, '#ffe866');
+      poly([[0.45, -0.65 - b], [0.8, -0.55 - b], [0.45, -0.45 - b]], '#ff8a00');
+      C.fillStyle = INK; C.beginPath(); C.arc(px(0.2), py(-0.75 - b), 0.07 * U, 0, 7); C.fill();
+      poly([[-0.15, -1.1 - b], [0, -1.35 - b], [0.12, -1.1 - b]], '#ffe866');
+      ell(-0.3, -0.5 - b, 0.22, 0.13, '#ffd400', 0.4);
+    },
+    moto() {
+      C.beginPath(); C.ellipse(px(0), py(-0.05), 1.05 * U, 1.15 * U, 0, Math.PI, Math.PI * 2); C.lineTo(px(1.05), py(0.1)); C.lineTo(px(-1.05), py(0.1)); C.closePath(); done('#2d5bff');
+      C.beginPath(); C.ellipse(px(0.15), py(-0.35), 0.75 * U, 0.4 * U, 0, Math.PI * 1.05, Math.PI * 1.95); C.closePath(); done('#24243e');
+      line([[-0.95, -0.55], [-0.3, -1.05]], 0.12, '#fff');
+    },
+    birrete() {
+      rect(-0.6, -0.45, 0.6, 0.05, '#24243e', 0.05);
+      poly([[-1.25, -0.55], [0, -0.95], [1.25, -0.55], [0, -0.2]], '#2f2f4f');
+      line([[0, -0.6], [0.85, -0.5], [0.95, 0.05]], 0.06, '#ffd400');
+      rect(0.85, 0.02, 1.05, 0.3, '#ffd400', 0.05);
+    },
+    nube(t) {
+      const b = Math.sin((t || 0) / 450) * 0.08;
+      circ(-0.45, -0.95 + b, 0.36, '#ffffff'); circ(0.4, -0.95 + b, 0.38, '#ffffff'); circ(0, -1.2 + b, 0.45, '#ffffff');
+      C.fillStyle = '#ffffff'; C.fillRect(px(-0.45), py(-1.0 + b), 0.85 * U, 0.4 * U);
+      line([[-0.75, -0.62 + b], [0.75, -0.62 + b]], 0.08);
+      for (const xx of [-0.35, 0.05, 0.45]) line([[xx, -0.45 + b], [xx - 0.08, -0.25 + b]], 0.06, '#38c6f4');
+    },
+    tiara() {
+      C.beginPath(); C.moveTo(px(-0.95), py(0.02)); C.quadraticCurveTo(px(0), py(-0.35), px(0.95), py(0.02)); C.lineTo(px(0.7), py(-0.45));
+      C.lineTo(px(0.35), py(-0.35)); C.lineTo(px(0), py(-0.95)); C.lineTo(px(-0.35), py(-0.35)); C.lineTo(px(-0.7), py(-0.45)); C.closePath(); done('#d6dbe6');
+      circ(0, -0.6, 0.14, '#ff5fa2'); circ(-0.5, -0.28, 0.08, '#38c6f4'); circ(0.5, -0.28, 0.08, '#38c6f4');
+    },
+    unicornio() {
+      poly([[-0.3, -0.05], [0.3, -0.05], [0, -1.65]], '#fff1a8');
+      for (const yy of [-0.45, -0.85, -1.2]) line([[-0.22 * (1 + yy / 1.65), yy + 0.12], [0.22 * (1 + yy / 1.65), yy - 0.05]], 0.05, '#e0a800');
+      ell(-0.7, -0.15, 0.25, 0.12, '#ff8ad0', -0.5); ell(0.7, -0.15, 0.25, 0.12, '#c4a8ff', 0.5);
+    },
+    astronauta() {
+      C.save(); C.globalAlpha = 0.35; C.fillStyle = '#9fe8ff'; C.beginPath(); C.arc(px(0), py(0.45), 1.45 * U, Math.PI * 1.02, Math.PI * 1.98); C.fill(); C.restore();
+      C.beginPath(); C.arc(px(0), py(0.45), 1.45 * U, Math.PI * 1.02, Math.PI * 1.98); C.stroke();
+      line([[-0.75, -0.55], [-0.35, -0.85]], 0.1, '#fff');
+      rect(-0.35, -1.12, 0.35, -0.98, '#d6dbe6', 0.04);
+      line([[0, -1.12], [0, -1.4]], 0.06); circ(0, -1.48, 0.1, '#ff4b2b');
+    },
   };
 
   function draw(ctx, id, x, y, u, t) {

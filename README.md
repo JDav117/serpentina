@@ -24,6 +24,11 @@ con estilo de manualidad de papel y ranking online revisado por el servidor.
 - **🎈 Libre**: pausas sin límite (cada una hasta 1 hora), para jugar por ratos.
   Tiene su propio ranking y no cambia tu récord competitivo.
 - **📅 Reto del día**: mismo mapa para todos, 3 intentos, ranking de hoy.
+- **⏱️ Contrarreloj**: 2 minutos; cada estrella dorada suma 3 segundos. Ranking propio.
+
+## En el mapa
+- **Combos**: si comes seguido (antes de 25 pasos) sube el combo hasta x5: cada bocado da hasta +25 puntos.
+- **Portales**: 40 pares de remolinos; entras por uno y sales por el otro del mismo color.
 
 ## Extras
 - **🏆 Ranking**: elige el modo (Competitivo, Libre, 📆 Semana o Reto de hoy) y ves
@@ -48,6 +53,12 @@ con estilo de manualidad de papel y ranking online revisado por el servidor.
 - **🏅 Temporada mensual**: los puntos de temporada son la experiencia del mes. 6 premios
   (2 gorros exclusivos), ranking del mes y medallas en tu perfil (🥇🥈🥉🏅) por temporadas pasadas.
 - **📊 Estadísticas**: partidas por modo, puntos totales, bocados, poderes, tiempo jugado y más.
+- **▶ Repeticiones**: el servidor guarda los movimientos de cada récord; en el ranking tocas ▶ y lo ves (x1, x2, x4).
+- **⚙️ Ajustes**: sonido, música (generada en el momento, sin archivos), vibración, flechas en pantalla e idioma.
+- **🌎 Español / English**: se elige en Ajustes (la primera vez se detecta por el idioma del equipo).
+- **Tutorial**: 6 pasos animados la primera vez que juegas (y en "Cómo se juega").
+- **📲 Instalar como app**: en el celular o en Chrome se puede instalar (pantalla completa, con ícono).
+- **42 gorros y 21 colores** (14 colores nuevos se compran con recortes).
 - **Filtro de nombres**: no deja usar groserías (ni escritas con números) en jugadores ni clanes.
 - **👤 Mi cuenta**: tus récords, partidas jugadas, tu código secreto y **Borrar mi cuenta**.
 - **Privacidad y créditos**: en `/privacidad` (enlace al final del inicio).
@@ -128,6 +139,7 @@ Botón **Cerrar en todos lados** por si entraste desde un equipo ajeno.
 | `auditoria` | registro del panel de administración (se guarda 6 meses) |
 | `misiones` | las 3 misiones de cada jugador por día |
 | `temporadas` | puntos de cada jugador en cada temporada (mes) |
+| `repeticiones` | movimientos de cada récord, para verlo otra vez |
 
 Los rankings y estadísticas usan `aggregate` (`$match`, `$group`, `$sort`, `$limit`,
 `$project`, `$facet`, `$lookup`) con índices.
@@ -168,6 +180,11 @@ public/social.js       pantallas de amigos, retos y perfil
 public/clan.js         pantallas de clanes
 public/hats.js         los 26 gorros dibujados en canvas
 public/progreso.js     pantallas de tienda, misiones, temporada y estadísticas
+public/tutorial.js     tutorial animado
+public/music.js        música generada con WebAudio
+public/i18n.js         traducción al inglés
+public/sw.js, manifest.webmanifest, icons/   instalar como app
+tools/icons-sprite.svg los íconos propios del juego (van dentro de index.html)
 public/admin.html/.js  panel de administración
 public/privacidad.html privacidad y créditos
 tools/crear-admin.js   crea la contraseña y el secreto del panel (CREAR-ADMIN.bat)

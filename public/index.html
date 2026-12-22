@@ -7,8 +7,44 @@
   <link rel="preload" href="/fonts/bagel-fat-one.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/permanent-marker.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#ffd400">
+  <link rel="icon" href="/icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="M7 6H4.5a2.5 2.5 0 0 0 2.5 4.5M17 6h2.5a2.5 2.5 0 0 1-2.5 4.5"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ffd400" d="M7 3.5h10v5.5a5 5 0 0 1-10 0z"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ffd400" d="M10.5 14h3l.5 3.5h-4z"/><rect stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#c98d00" x="7.5" y="17.5" width="9" height="3" rx="1"/></symbol>
+  <symbol id="i-balloon" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="M12 16.5c-1.5 2 1.5 3-0.5 5"/><ellipse stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#18c96b" cx="12" cy="9" rx="5.5" ry="6.5"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#18c96b" d="M10.8 15.3h2.4l-.6 1.5h-1.2z"/><path d="M9.5 6.5a3 3 0 0 1 2-2" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#fff" x="3.5" y="5" width="17" height="15.5" rx="2"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#2d5bff" d="M3.5 7a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v3h-17z"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="M8 3v4M16 3v4"/><rect fill="#ff4b2b" x="13" y="13" width="4" height="4" rx=".8"/></symbol>
+  <symbol id="i-stopwatch" viewBox="0 0 24 24"><rect stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ff8a00" x="10" y="2" width="4" height="3" rx=".8"/><circle stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#fff" cx="12" cy="13.5" r="7.5"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="M12 13.5V9.5M12 13.5l2.5 2"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="M18 7l1.5-1.5"/></symbol>
+  <symbol id="i-podium" viewBox="0 0 24 24"><rect stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ffd400" x="8.5" y="7" width="7" height="13.5" rx="1"/><rect stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#d6dbe6" x="2.5" y="11" width="6" height="9.5" rx="1"/><rect stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#e0a26b" x="15.5" y="13.5" width="6" height="7" rx="1"/><path d="M12 9.5v4" stroke="#111" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-friends" viewBox="0 0 24 24"><circle stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#38c6f4" cx="16" cy="8" r="3.2"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#38c6f4" d="M11 20c0-3.5 2.2-6 5-6s5 2.5 5 6z"/><circle stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ff5fa2" cx="8.5" cy="9" r="3.5"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ff5fa2" d="M3 21c0-4 2.5-6.5 5.5-6.5S14 17 14 21z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#18c96b" d="M12 2.5 20 5.5v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6z"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ffd400" d="M12 2.5V21.5c-4.5-1.5-8-5-8-10v-6z"/></symbol>
+  <symbol id="i-medal" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#2d5bff" d="M7 2.5h4l2 6h-4z"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ff4b2b" d="M17 2.5h-4l-2 6h4z"/><circle stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ffd400" cx="12" cy="15" r="6"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#fff" d="m12 11.8 1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z"/></symbol>
+  <symbol id="i-hat" viewBox="0 0 24 24"><ellipse stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#2f2f4f" cx="12" cy="18.5" rx="9.5" ry="2.5"/><rect stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#2f2f4f" x="6.5" y="5" width="11" height="13" rx="1.2"/><rect stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ff4b2b" x="6.5" y="13" width="11" height="2.6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ffd400" cx="12" cy="8" r="4.5"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#8a4bff" d="M3.5 21.5c0-5 3.8-8 8.5-8s8.5 3 8.5 8z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><rect stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#fff" x="4.5" y="4" width="15" height="17.5" rx="2"/><rect stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#c8a27a" x="8.5" y="2.5" width="7" height="3.5" rx="1"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="m7.5 10.5 1.2 1.2 2-2.2M7.5 16l1.2 1.2 2-2.2M13 11h3.5M13 16.5h3.5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ffd400" d="m12 2.5 2.8 6 6.5.7-4.9 4.4 1.4 6.4L12 16.8 6.2 20l1.4-6.4-4.9-4.4 6.5-.7z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#d6dbe6" d="M10.3 2.5h3.4l.5 2.6 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.6.5v3.4l-2.6.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8-2.6-.5v-3.4l2.6-.5.8-1.8-1.5-2.2 2.4-2.4 2.2 1.5 1.8-.8z"/><circle stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#fff" cx="12" cy="12" r="3.2"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ffd400" d="M3.5 9h4l5-4.5v15L7.5 15h-4z"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="M16 8.5a5 5 0 0 1 0 7M18.8 6a8.5 8.5 0 0 1 0 12"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#d6dbe6" d="M3.5 9h4l5-4.5v15L7.5 15h-4z"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="m16 9 5 6M21 9l-5 6"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="M9 17.5V5.5l11-2v12"/><ellipse stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ff5fa2" cx="6.5" cy="17.5" rx="3" ry="2.5"/><ellipse stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ff5fa2" cx="17.5" cy="15.5" rx="3" ry="2.5"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="M9 9.5l11-2"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#fff" x="5.5" y="4.5" width="4.5" height="15" rx="1.2"/><rect stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#fff" x="14" y="4.5" width="4.5" height="15" rx="1.2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#18c96b" d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#fff" d="M5 10.5h3v9h8v-9h3v11.5H5z"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#2d5bff" d="M12 2.5 16.5 7H14v7h-4V7H7.5z"/></symbol>
+  <symbol id="i-scissors" viewBox="0 0 24 24"><circle stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ff5fa2" cx="6.5" cy="17.5" r="3"/><circle stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ff5fa2" cx="17.5" cy="17.5" r="3"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="m8.5 15.3 9-12.3M15.5 15.3l-9-12.3"/></symbol>
+  <symbol id="i-swords" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#d6dbe6" d="m4 3 9.5 9.5-1.5 1.5L2.5 4.5V3z"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#d6dbe6" d="M20 3 10.5 12.5l1.5 1.5L21.5 4.5V3z"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="m6 14 4 4M18 14l-4 4M5 19.5l2-2M19 19.5l-2-2"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#24243e" x="2.5" y="5" width="19" height="14" rx="2"/><path fill="#fff" d="M4.5 6.8h2v2h-2zM4.5 15.2h2v2h-2zM17.5 6.8h2v2h-2zM17.5 15.2h2v2h-2z"/><path fill="#ffd400" stroke="#111" stroke-width="1.2" stroke-linejoin="round" d="M10 9v6l5-3z"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#38c6f4" cx="12" cy="12" r="9.5"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="M9.2 9.3a2.9 2.9 0 1 1 4 2.7c-.8.4-1.2 1-1.2 1.8v.6"/><circle fill="#111" cx="12" cy="17.4" r="1.2"/></symbol>
+  <symbol id="i-vibrate" viewBox="0 0 24 24"><rect stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#fff" x="7.5" y="3" width="9" height="18" rx="2"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="M4.5 8.5 3 10l1.5 1.5L3 13l1.5 1.5M19.5 8.5 21 10l-1.5 1.5L21 13l-1.5 1.5"/><path d="M10.5 18h3" stroke="#111" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-dpad" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#fff" d="M9 2.5h6V9h6.5v6H15v6.5H9V15H2.5V9H9z"/><path fill="#111" d="m12 4.5 1.6 2.2h-3.2zM12 19.5l-1.6-2.2h3.2zM4.5 12l2.2-1.6v3.2zM19.5 12l-2.2 1.6v-3.2z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#38c6f4" cx="12" cy="12" r="9.5"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#18c96b" d="M7 6.5c2 0 3 1.2 2.5 2.5-.6 1.5-2.5 1.3-3 3-.4 1.4.8 2.5.3 4.3C4.6 14.8 3.4 11 5 8.2zM14 4.5c2.5.4 5 2.5 5.6 5.5-1.6.3-2.8-.6-3.6.6-.8 1.3.8 2.6 0 4-.9 1.5-2.7.4-3.2-1-.6-1.7.8-2.5.4-4-.5-1.6-1.6-2.8.8-5.1z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#18c96b" d="M10 2.5h4v8h3.5L12 16l-5.5-5.5H10z"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" d="M3.5 15.5v4a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#ff5fa2" d="M2.5 11 12 3l9.5 8"/><path stroke="#111" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="#fff" d="M5 10v11h5v-6h4v6h5V10l-7-5.5z"/></symbol>
+</svg>
   <canvas id="game" aria-label="Tablero de juego"></canvas>
 
   <!-- Marcador durante el juego: notas adhesivas -->
@@ -17,9 +53,10 @@
       <div class="note note-yellow"><span class="note-lbl">puntos</span><b id="hudScore">0</b></div>
       <div class="note note-pink"><span class="note-lbl">largo</span><b id="hudLen">5</b></div>
       <div class="note note-blue"><span class="note-lbl">velocidad</span><b id="hudSpeed">1.0x</b></div>
+      <div class="note note-green hidden" id="hudTimeNote"><span class="note-lbl">tiempo</span><b id="hudTime">2:00</b></div>
       <div class="hud-actions">
-        <button id="btnPause" class="chip" aria-label="Pausar (P o Esc)">⏸ <span id="pauseLeft">3</span></button>
-        <button id="btnMuteHud" class="chip" aria-label="Activar o silenciar sonido">🔊</button>
+        <button id="btnPause" class="chip" aria-label="Pausar (P o Esc)"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg> <span id="pauseLeft">3</span></button>
+        <button id="btnMuteHud" class="chip chip-ic" aria-label="Activar o silenciar sonido"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg></button>
         <span id="hudMode" class="chip chip-static">🏆</span>
       </div>
     </div>
@@ -29,7 +66,35 @@
       <div class="pw pw-slow hidden" data-k="slow"><span>🐌 Lento</span><i></i></div>
       <div class="pw pw-double hidden" data-k="double"><span>×2 Puntos</span><i></i></div>
     </div>
+    <div id="hudCombo" class="combo hidden" aria-live="polite"><b>COMBO</b> <span id="hudComboN">x1</span><i id="hudComboBar"></i></div>
     <canvas id="minimap" width="170" height="170" aria-label="Mapa del mundo"></canvas>
+  </div>
+
+  <!-- Flechas en pantalla (celular) -->
+  <div id="dpad" class="hidden" aria-label="Flechas">
+    <button type="button" data-d="3" class="dp-up" aria-label="Arriba">▲</button>
+    <button type="button" data-d="2" class="dp-left" aria-label="Izquierda">◀</button>
+    <button type="button" data-d="0" class="dp-right" aria-label="Derecha">▶</button>
+    <button type="button" data-d="1" class="dp-down" aria-label="Abajo">▼</button>
+  </div>
+
+  <!-- Viendo una repetición -->
+  <div id="replayBar" class="hidden">
+    <div class="rp-top">
+      <span class="rp-tag"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg> Repetición</span>
+      <b id="rpName"></b>
+      <span class="rp-speeds">
+        <button type="button" class="chip rp-speed active" data-s="1">x1</button>
+        <button type="button" class="chip rp-speed" data-s="2">x2</button>
+        <button type="button" class="chip rp-speed" data-s="4">x4</button>
+      </span>
+      <button type="button" class="chip" id="rpExit">Salir</button>
+    </div>
+    <div class="rp-track"><i id="rpProgress"></i></div>
+    <div id="rpEnd" class="rp-end hidden">
+      <b>Fin de la repetición</b>
+      <button type="button" class="btn btn-yellow" id="rpAgain">Ver otra vez</button>
+    </div>
   </div>
 
   <div id="countdown" class="hidden" aria-live="assertive"></div>
@@ -88,58 +153,52 @@
           <span class="tag" id="homeRegion"></span>
           <span class="tag tag-yellow">Competitivo <b id="homeBestComp">0</b></span>
           <span class="tag tag-green">Libre <b id="homeBestLibre">0</b></span>
+          <span class="tag tag-blue">Contrarreloj <b id="homeBestTiempo">0</b></span>
         </div>
         <button type="button" class="lvl" id="homeLevel" aria-label="Nivel y estadísticas">
           <span class="lvl-n">Nivel <b id="lvlNum">1</b></span>
           <span class="lvl-bar"><i id="lvlFill"></i></span>
-          <span class="lvl-scraps">✂️ <b id="homeScraps">0</b></span>
+          <span class="lvl-scraps"><svg class="ic" aria-hidden="true"><use href="#i-scissors"/></svg> <b id="homeScraps">0</b></span>
         </button>
       </div>
 
       <div class="modes">
         <button id="btnComp" class="btn btn-yellow btn-mode">
-          <span class="mode-title">🏆 Competitivo</span>
+          <span class="mode-title"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg> Competitivo</span>
           <span class="mode-sub">Pausas que se ganan jugando. Ranking principal.</span>
         </button>
         <button id="btnLibre" class="btn btn-green btn-mode">
-          <span class="mode-title">🎈 Libre</span>
-          <span class="mode-sub">Pausas sin límite, para pasar el rato. Ranking aparte.</span>
+          <span class="mode-title"><svg class="ic" aria-hidden="true"><use href="#i-balloon"/></svg> Libre</span>
+          <span class="mode-sub">Pausas sin límite, para pasar el rato.</span>
+        </button>
+        <button id="btnTiempo" class="btn btn-pink btn-mode">
+          <span class="mode-title"><svg class="ic" aria-hidden="true"><use href="#i-stopwatch"/></svg> Contrarreloj</span>
+          <span class="mode-sub">2 minutos. Cada estrella suma 3 segundos.</span>
         </button>
         <button id="btnDaily" class="btn btn-blue btn-mode">
-          <span class="mode-title">📅 Reto del día</span>
+          <span class="mode-title"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg> Reto del día</span>
           <span class="mode-sub" id="dailySub">El mismo mapa para todos, 3 intentos al día</span>
         </button>
       </div>
 
       <button type="button" class="mis-strip" id="btnMissions">
-        <span>📋 Misiones de hoy</span><b id="misCount">0/3</b>
+        <span><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg> Misiones de hoy</span><b id="misCount">0/3</b>
         <span class="mis-season" id="misSeason">🏅 Temporada</span>
       </button>
 
       <div class="home-grid">
-        <button id="btnRanking" class="btn btn-white btn-mid">🏆 Ranking</button>
-        <button id="btnFriends" class="btn btn-white btn-mid">👥 Amigos <i class="badge hidden" id="badgeFriends">0</i></button>
-        <button id="btnClan" class="btn btn-white btn-mid">🛡️ <span id="clanBtnText">Clan</span> <i class="badge hidden" id="badgeClan">0</i></button>
-        <button id="btnAch" class="btn btn-white btn-mid">🏅 Logros <span id="achCount">0/14</span></button>
-        <button id="btnShop" class="btn btn-white btn-mid">🎩 Tienda</button>
-        <button id="btnAccount" class="btn btn-white btn-mid">👤 Mi cuenta</button>
+        <button id="btnRanking" class="btn btn-white btn-mid"><svg class="ic" aria-hidden="true"><use href="#i-podium"/></svg> Ranking</button>
+        <button id="btnFriends" class="btn btn-white btn-mid"><svg class="ic" aria-hidden="true"><use href="#i-friends"/></svg> Amigos <i class="badge hidden" id="badgeFriends">0</i></button>
+        <button id="btnClan" class="btn btn-white btn-mid"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg> <span id="clanBtnText">Clan</span> <i class="badge hidden" id="badgeClan">0</i></button>
+        <button id="btnAch" class="btn btn-white btn-mid"><svg class="ic" aria-hidden="true"><use href="#i-medal"/></svg> Logros <span id="achCount">0/14</span></button>
+        <button id="btnShop" class="btn btn-white btn-mid"><svg class="ic" aria-hidden="true"><use href="#i-hat"/></svg> Tienda</button>
+        <button id="btnAccount" class="btn btn-white btn-mid"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg> Mi cuenta</button>
       </div>
 
       <div class="home-foot">
-        <details class="howto">
-          <summary>¿Cómo se juega?</summary>
-          <ul>
-            <li>Muévete con las flechas, WASD o deslizando el dedo.</li>
-            <li>Bolita roja: +10. Estrella dorada: +50 y creces 3.</li>
-            <li>Las cajas y tu propio cuerpo te eliminan.</li>
-            <li>Poderes: 🧲 imán atrae comida, 🛡️ escudo rompe una caja, 🐌 lento te frena un rato, ×2 duplica los puntos.</li>
-            <li>Si llegas a un borde, sales por el otro lado.</li>
-            <li>Competitivo: empiezas con 3 pausas y ganas 1 más cada 3 minutos (máximo 10), de 60 s cada una.</li>
-            <li>Libre: pausas sin límite, de hasta 1 hora. Su ranking va aparte.</li>
-            <li>P o Esc pausa el juego.</li>
-          </ul>
-        </details>
-        <button id="btnMuteHome" class="chip" aria-label="Activar o silenciar sonido">🔊</button>
+        <button type="button" class="chip" id="btnHowto"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg> Cómo se juega</button>
+        <button type="button" class="chip" id="btnSettings"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg> Ajustes</button>
+        <button id="btnMuteHome" class="chip chip-ic" aria-label="Activar o silenciar sonido"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg></button>
       </div>
       <a class="foot-link" href="/privacidad">Privacidad y créditos</a>
     </section>
@@ -148,10 +207,11 @@
     <section id="scrRanking" class="sheet sheet-xwide hidden">
       <h2 class="sheet-title">Ranking</h2>
       <div class="rk-modes" role="tablist">
-        <button class="rk-tab active" role="tab" data-mode="comp" aria-selected="true">🏆 Competitivo</button>
-        <button class="rk-tab" role="tab" data-mode="libre" aria-selected="false">🎈 Libre</button>
-        <button class="rk-tab" role="tab" data-mode="week" aria-selected="false">📆 Semana</button>
-        <button class="rk-tab" role="tab" data-mode="daily" aria-selected="false">📅 Reto de hoy</button>
+        <button class="rk-tab active" role="tab" data-mode="comp" aria-selected="true"><svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg> Competitivo</button>
+        <button class="rk-tab" role="tab" data-mode="libre" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-balloon"/></svg> Libre</button>
+        <button class="rk-tab" role="tab" data-mode="tiempo" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-stopwatch"/></svg> Contrarreloj</button>
+        <button class="rk-tab" role="tab" data-mode="week" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg> Semana</button>
+        <button class="rk-tab" role="tab" data-mode="daily" aria-selected="false"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg> Reto de hoy</button>
       </div>
       <p class="small rk-note" id="rkNote"></p>
       <div class="rk-cols">
@@ -328,6 +388,40 @@
       <button class="btn btn-yellow btn-big" id="stBack">Volver</button>
     </section>
 
+    <!-- Ajustes -->
+    <section id="scrSettings" class="sheet hidden">
+      <h2 class="sheet-title">Ajustes</h2>
+      <ul class="set-list">
+        <li><span><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg> Efectos de sonido</span><button type="button" class="switch" id="setSound" role="switch"></button></li>
+        <li><span><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg> Música</span><button type="button" class="switch" id="setMusic" role="switch"></button></li>
+        <li><span><svg class="ic" aria-hidden="true"><use href="#i-vibrate"/></svg> Vibración</span><button type="button" class="switch" id="setVib" role="switch"></button></li>
+        <li><span><svg class="ic" aria-hidden="true"><use href="#i-dpad"/></svg> Flechas en pantalla</span><button type="button" class="switch" id="setDpad" role="switch"></button></li>
+        <li><span><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg> Idioma</span>
+          <span class="seg"><button type="button" class="chip" data-lang="es">Español</button><button type="button" class="chip" data-lang="en">English</button></span></li>
+      </ul>
+      <p class="small" id="setVibNote"></p>
+      <div class="install hidden" id="installBox">
+        <p class="acc-h"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Instalar como app</p>
+        <p class="small" id="installText">Juega desde tu pantalla de inicio, a pantalla completa.</p>
+        <button type="button" class="btn btn-green" id="btnInstall">Instalar</button>
+      </div>
+      <button type="button" class="btn btn-white" id="btnTutoAgain"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg> Ver el tutorial</button>
+      <button class="btn btn-yellow btn-big btn-back">Volver al inicio</button>
+    </section>
+
+    <!-- Tutorial -->
+    <section id="scrTutorial" class="sheet hidden">
+      <p class="tuto-step" id="tutoStep">1 / 6</p>
+      <canvas class="tuto-cv" id="tutoCanvas" width="320" height="150" aria-hidden="true"></canvas>
+      <h2 class="sheet-title" id="tutoTitle"></h2>
+      <p class="tuto-text" id="tutoText"></p>
+      <div class="tuto-dots" id="tutoDots"></div>
+      <div class="row">
+        <button type="button" class="btn btn-white" id="tutoSkip">Saltar</button>
+        <button type="button" class="btn btn-yellow btn-big" id="tutoNext">Siguiente</button>
+      </div>
+    </section>
+
     <!-- Ranking de clanes -->
     <section id="scrClanRank" class="sheet sheet-wide hidden">
       <h2 class="sheet-title">Ranking de clanes</h2>
@@ -405,12 +499,15 @@
     </section>
   </div>
 
+  <script src="/i18n.js"></script>
   <script src="/snake-core.js"></script>
   <script src="/meta.js"></script>
   <script src="/hats.js"></script>
+  <script src="/music.js"></script>
   <script src="/client.js"></script>
   <script src="/social.js"></script>
   <script src="/clan.js"></script>
   <script src="/progreso.js"></script>
+  <script src="/tutorial.js"></script>
 </body>
 </html>

@@ -22,7 +22,7 @@ async function post(p, body) {
 }
 
 // Bot: busca la comida más cercana (radio) y evita chocar. Devuelve inputs y ticks.
-function playBot(seed, maxTicks) {
+function playBot(seed, maxTicks, crash) {
   const g = Core.createGame(seed);
   const inputs = [];
   const { W, H } = Core.CONFIG;
@@ -54,14 +54,20 @@ function playBot(seed, maxTicks) {
     if (best.d !== g.dir && Core.setDir(g, best.d)) inputs.push([g.tick, best.d]);
     Core.step(g);
   }
+  // crash: termina chocando con su propio cuello (3 giros seguidos en el mismo sentido)
+  for (let k = 0; crash && g.alive && k < 3; k++) {
+    const d = (g.dir + 1) % 4;
+    if (Core.setDir(g, d)) inputs.push([g.tick, d]);
+    Core.step(g);
+  }
   return { inputs, ticks: g.tick, score: g.score, ms: g.elapsedMs, alive: g.alive, powers: g.powers };
 }
 
 // Juega una partida corta de verdad (esperando el tiempo real) y la termina
-async function playAndFinish(pl, start) {
+async function playAndFinish(pl, start, ticks = 50, crash = false) {
   const s = await post('/api/start', { playerId: pl.playerId, key: pl.key, ...start });
   if (s.status !== 200) return s;
-  const run = playBot(s.data.seed, 50);
+  const run = playBot(s.data.seed, ticks, crash);
   await sleep(run.ms + 200);
   const r = await post('/api/finish', { playerId: pl.playerId, key: pl.key, sessionId: s.data.sessionId, inputs: run.inputs, ticks: run.ticks });
   return { ...r, seed: s.data.seed, run };
@@ -172,7 +178,7 @@ async function fase2(me, rival, ADMIN) {
     'todo queda en el registro de auditoría');
   r = await apost('/api/admin/players', { q: 'tester' }, ck);
   const tid = r.data.players.find((x) => x.name === 'Tester').id;
-  check((await apost('/api/admin/player/scraps', { id: tid, amount: 100 }, ck)).status === 200, 'el admin puede dar recortes');
+  check((await apost('/api/admin/player/scraps', { id: tid, amount: 300 }, ck)).status === 200, 'el admin puede dar recortes');
   await apost('/api/admin/logout-all', {}, ck);
   check((await apost('/api/admin/stats', {}, ck)).status === 401, 'cerrar sesión en todos lados');
   for (let i = 0; i < 5; i++) await apost('/api/admin/login', { password: 'mala-mala-mala-1', code: '123456' });
@@ -209,9 +215,10 @@ async function fase3(me) {
   const gd = g.data;
   const expect = (m) => {
     if (m.done) return m.progress;
-    const add = { games: 1, eat: gd.eaten, gold: gd.golds, power: gd.powers, comp: 1, scoresum: gd.score, daily: 0 }[m.kind];
+    const add = { games: 1, eat: gd.eaten, gold: gd.golds, power: gd.powers, comp: 1, scoresum: gd.score, daily: 0,
+      portal: gd.portals, tiempo: 0 }[m.kind];
     if (add !== undefined) return Math.min(m.target, m.progress + add);
-    const v = { score1: gd.score, len1: gd.length, time1: null }[m.kind];
+    const v = { score1: gd.score, len1: gd.length, time1: null, combo: gd.maxCombo }[m.kind];
     return v === null ? null : Math.min(m.target, Math.max(m.progress, v));
   };
   const okAdv = m1.list.every((m, i) => { const e = expect(m); return e === null ? m3.list[i].progress >= m.progress : m3.list[i].progress === e; });
@@ -244,6 +251,53 @@ async function fase3(me) {
   const se = (await post('/api/season', auth)).data;
   check(/^\d{4}-\d{2}$/.test(se.key) && se.endsInMs > 0 && se.tiers.length === 6, `temporada ${se.name}`);
   check(se.points > 0 && se.rank >= 1 && se.top.some((t) => t.name === 'Tester'), `puntos de temporada = experiencia del mes (${se.points}, puesto ${se.rank})`);
+}
+
+async function fase4(me) {
+  const auth = { playerId: me.playerId, key: me.key };
+
+  console.log('Contrarreloj:');
+  let s = await post('/api/start', { ...auth, mode: 'tiempo' });
+  check(s.status === 200 && s.data.mode === 'tiempo', 'empezar una partida de contrarreloj');
+  let run = playBot(s.data.seed, 30, false);
+  await sleep(run.ms + 150);
+  let r = await post('/api/finish', { ...auth, sessionId: s.data.sessionId, inputs: run.inputs, ticks: run.ticks });
+  check(r.status === 400, 'contrarreloj: no se puede terminar antes de tiempo si sigues vivo');
+  const g = await playAndFinish(me, { mode: 'tiempo' }, 60, true);
+  check(g.status === 200 && g.data.mode === 'tiempo' && g.data.timeUp === false, `contrarreloj: chocar antes del final sí vale (${g.data && g.data.score} pts)`);
+  const rk = await (await fetch(BASE + '/api/ranking?mode=tiempo&region=CO&me=Tester')).json();
+  check(rk.mode === 'tiempo' && (g.data.score === 0 || rk.world.top.some((t) => t.name === 'Tester')), 'ranking propio del contrarreloj');
+  const prof = (await post('/api/profile', auth)).data;
+  check(prof.best.tiempo === g.data.best, 'récord de contrarreloj en el perfil');
+
+  console.log('Combos y portales:');
+  check(typeof g.data.maxCombo === 'number' && typeof g.data.portals === 'number', 'el servidor calcula combo y portales');
+  const C = Core.createGame(7);
+  let portals = 0; for (const v of C.grid) if (v === Core.PORTAL) portals++;
+  check(portals === Core.CONFIG.PORTAL_PAIRS * 2, `${portals} portales en el mapa`);
+
+  console.log('Repeticiones:');
+  r = await fetch(BASE + '/api/replay?mode=comp&name=Tester');
+  const rep = await r.json();
+  check(r.status === 200 && Array.isArray(rep.inputs) && rep.score > 0, `se guarda la repetición del récord (${rep.score} pts)`);
+  const again = Core.replay(rep.seed, rep.inputs, rep.ticks);
+  check(again.ok && again.score === rep.score, 'la repetición da exactamente el mismo puntaje');
+  check((await fetch(BASE + '/api/replay?mode=comp&name=NoExiste')).status === 404, 'jugador sin repetición: 404');
+  const rkc = await (await fetch(BASE + '/api/ranking?mode=comp&region=CO')).json();
+  check(rkc.world.top.find((t) => t.name === 'Tester').replay === true, 'el ranking marca quién tiene repetición (botón ▶)');
+
+  console.log('Colores en la tienda:');
+  const shop = (await post('/api/shop', auth)).data;
+  check(shop.hats.length >= 40, `${shop.hats.length} gorros en la tienda`);
+  r = await post('/api/shop/buy-skin', { ...auth, id: 'mango' });
+  check(r.status === 200 && r.data.skin === 'mango', 'comprar un color con recortes');
+  check((await post('/api/shop/buy-skin', { ...auth, id: 'mango' })).status === 400, 'no se compra dos veces');
+  check((await post('/api/shop/buy-skin', { ...auth, id: 'galaxia' })).status === 400, 'colores con nivel alto piden ese nivel');
+  check((await post('/api/shop/buy-skin', { ...auth, id: 'clasica' })).status === 404, 'los colores de logros no se venden');
+  check((await post('/api/shop/equip-skin', { ...auth, id: 'noche' })).status === 400, 'no te puedes poner un color bloqueado');
+  check((await post('/api/shop/equip-skin', { ...auth, id: 'clasica' })).data.skin === 'clasica', 'cambiar de color');
+  const pub = (await post('/api/player', { ...auth, name: 'Tester' })).data;
+  check(pub.skin === 'clasica', 'el perfil muestra tu color');
 }
 
 (async () => {
@@ -475,6 +529,7 @@ async function fase3(me) {
 
     await fase2(me, reg2, ADMIN);
     await fase3(me);
+    await fase4(me);
 
     const trav = await fetch(BASE + '/..%2Fserver.js');
     check(trav.status === 403 || trav.status === 404, 'no se puede leer server.js desde la web');
