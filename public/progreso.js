@@ -160,16 +160,21 @@
     lv.append(el('b', null, `Nivel ${d.level}`), bar, el('small', null, d.need ? `${fmtN(d.into)} / ${fmtN(d.need)} XP para el nivel ${d.level + 1}` : 'Nivel máximo'));
     const s = d.stats, dl = $('stList'); dl.textContent = '';
     const avg = s.games ? Math.round(s.score / s.games) : 0;
+    const bm = s.byMode || {};
     const rows = [
       ['Partidas jugadas', fmtN(d.totalGames)],
-      ['  Competitivo / Libre', `${fmtN(s.byMode.comp || 0)} / ${fmtN(s.byMode.libre || 0)}`],
-      ['  Reto del día / Retos a amigos', `${fmtN(s.byMode.daily || 0)} / ${fmtN(s.byMode.duel || 0)}`],
+      ['  Competitivo / Libre', `${fmtN(bm.comp || 0)} / ${fmtN(bm.libre || 0)}`],
+      ['  Contrarreloj / Reto del día', `${fmtN(bm.tiempo || 0)} / ${fmtN(bm.daily || 0)}`],
+      ['  Retos a amigos', fmtN(bm.duel || 0)],
       ['Récord competitivo', fmtN(d.best.comp)], ['Récord libre', fmtN(d.best.libre)],
+      ['Récord contrarreloj', fmtN(d.best.tiempo || 0)],
       ['Puntos en total', fmtN(s.score)], ['Promedio por partida', fmtN(avg)],
-      ['Serpiente más larga', fmtN(s.maxLen)], ['Bocados comidos', fmtN(s.eaten)],
-      ['Bocados dorados', fmtN(s.golds)], ['Poderes usados', fmtN(s.powers)],
+      ['Serpiente más larga', fmtN(s.maxLen)], ['Combo máximo', s.maxCombo ? `x${fmtN(s.maxCombo)}` : '0'],
+      ['Bocados comidos', fmtN(s.eaten)], ['Bocados dorados', fmtN(s.golds)],
+      ['Poderes usados', fmtN(s.powers)], ['Portales cruzados', fmtN(s.portals || 0)],
       ['Tiempo jugado', fmtTime(s.timeMs)], ['Misiones cumplidas', fmtN(s.missions)],
       ['Recortes ganados', fmtN(s.scrapsEarned)], ['Gorros', `${d.hats} de ${d.hatsTotal}`],
+      ['Colores', `${d.skins || 0} de ${d.skinsTotal || 0}`],
       ['Logros', `${d.achievements} de ${d.achievementsTotal}`], ['Retos ganados / perdidos', `${d.duels.wins} / ${d.duels.losses}`],
     ];
     for (const [k, v] of rows) { const x = el('div', k.startsWith('  ') ? 'sub' : ''); x.append(el('dt', null, k.trim()), el('dd', null, v)); dl.append(x); }

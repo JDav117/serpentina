@@ -81,6 +81,9 @@
     'Contra el reloj': 'Beat the clock', 'Aguanta todo el contrarreloj sin chocar.': 'Survive the whole time attack without crashing.',
     'Velocista': 'Sprinter', 'Haz 1.500 puntos en contrarreloj.': 'Score 1,500 points in time attack.', 'Veterano': 'Veteran', 'Juega 100 partidas.': 'Play 100 games.',
     'Todavía no tienes logros. Juega una partida para ganar el primero.': 'No achievements yet. Play a game to earn the first one.',
+    'Contrarreloj / Reto del día': 'Time attack / Daily challenge', 'Retos a amigos': 'Friend challenges',
+    'Récord contrarreloj': 'Time attack record', 'Combo máximo': 'Best combo', 'Portales cruzados': 'Portals crossed',
+    'Ver la temporada': 'See the season',
     // ---- colores y gorros ----
     'Colores': 'Colors', 'Gorros': 'Hats', 'Sube tu récord o gana logros para desbloquear más.': 'Raise your record or earn achievements to unlock more.',
     '✓ En uso': '✓ In use', 'Usar': 'Use', 'Clásica': 'Classic', 'Sandía': 'Watermelon', 'Océano': 'Ocean', 'Fuego': 'Fire', 'Oro': 'Gold', 'Arcoíris': 'Rainbow', 'Noche': 'Night',

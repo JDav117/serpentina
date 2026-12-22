@@ -460,6 +460,7 @@
     $('accRegion').textContent = regionLabel(profile.region);
     $('accComp').textContent = fmtN(profile.best.comp);
     $('accLibre').textContent = fmtN(profile.best.libre);
+    $('accTiempo').textContent = fmtN(profile.best.tiempo || 0);
     $('accGames').textContent = fmtN(profile.games);
     $('accCodeInfo').textContent = profile.hasRecovery
       ? 'Ya tienes un código. Si lo perdiste, crea uno nuevo: el anterior dejará de servir.'
