@@ -120,8 +120,8 @@
   async function loadPlayers(q) {
     let d; try { d = await api('players', { q }); } catch { return; }
     const t = $('adPlayers'); t.textContent = '';
-    const h = el('tr'); for (const x of ['Jugador', 'País', 'Competitivo', 'Libre', 'Partidas', 'Equipos', 'Desde', 'Acciones']) h.append(el('th', null, x)); t.append(h);
-    if (!d.players.length) { const r = el('tr'); const td = el('td', null, 'No hay jugadores con ese nombre.'); td.colSpan = 8; r.append(td); t.append(r); }
+    const h = el('tr'); for (const x of ['Jugador', 'País', 'Nivel', 'Competitivo', 'Libre', 'Partidas', 'Equipos', 'Desde', 'Acciones']) h.append(el('th', null, x)); t.append(h);
+    if (!d.players.length) { const r = el('tr'); const td = el('td', null, 'No hay jugadores con ese nombre.'); td.colSpan = 9; r.append(td); t.append(r); }
     for (const p of d.players) {
       const r = el('tr');
       const acts = el('td', 'ad-acts');
@@ -130,6 +130,10 @@
           const name = prompt(`Nuevo nombre para ${p.name}:`, p.name);
           if (name && name !== p.name) playerAction(p, 'rename', { name }, 'Nombre cambiado');
         }),
+        actionBtn('✂️', 'btn-white', () => {
+          const n = prompt(`Recortes para ${p.name} (tiene ${p.scraps}). Usa negativo para quitar:`, '100');
+          if (n) playerAction(p, 'scraps', { amount: Number(n) }, 'Recortes actualizados');
+        }),
         actionBtn('Récords 0', 'btn-white', () => { if (confirm(`¿Poner en 0 los récords de ${p.name}? (por trampa)`)) playerAction(p, 'reset', {}, 'Récords en 0'); }),
         actionBtn('Sesiones', 'btn-white', () => { if (confirm(`¿Cerrar la sesión de ${p.name} en todos sus equipos?`)) playerAction(p, 'logout', {}, 'Sesiones cerradas'); }),
         actionBtn('Borrar', 'btn-red', () => {
@@ -137,7 +141,7 @@
           if (c) playerAction(p, 'delete', { confirm: c }, 'Cuenta borrada');
         }),
       );
-      for (const v of [p.name + (p.clanRole ? ' 🛡️' : ''), flag(p.region), fmtN(p.comp), fmtN(p.libre), fmtN(p.games),
+      for (const v of [p.name + (p.clanRole ? ' 🛡️' : ''), flag(p.region), `${p.level} · ✂️${fmtN(p.scraps)}`, fmtN(p.comp), fmtN(p.libre), fmtN(p.games),
         `${p.devices}${p.hasRecovery ? ' · 🔑' : ''}`, p.createdAt ? new Date(p.createdAt).toLocaleDateString('es-CO') : '—']) r.append(el('td', null, v));
       r.append(acts); t.append(r);
     }

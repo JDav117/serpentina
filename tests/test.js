@@ -170,6 +170,9 @@ async function fase2(me, rival, ADMIN) {
   r = await apost('/api/admin/audit', {}, ck);
   check(r.data.entries.some((e) => e.action === 'login_fallido') && r.data.entries.some((e) => e.action === 'jugador_rename'),
     'todo queda en el registro de auditoría');
+  r = await apost('/api/admin/players', { q: 'tester' }, ck);
+  const tid = r.data.players.find((x) => x.name === 'Tester').id;
+  check((await apost('/api/admin/player/scraps', { id: tid, amount: 100 }, ck)).status === 200, 'el admin puede dar recortes');
   await apost('/api/admin/logout-all', {}, ck);
   check((await apost('/api/admin/stats', {}, ck)).status === 401, 'cerrar sesión en todos lados');
   for (let i = 0; i < 5; i++) await apost('/api/admin/login', { password: 'mala-mala-mala-1', code: '123456' });
@@ -184,6 +187,63 @@ async function fase2(me, rival, ADMIN) {
   r = await post('/api/friends', auth(me));
   check(!r.data.friends.some((f) => f.name === 'Amiga') && (await post('/api/check-name', { name: 'Amiga' })).data.ok,
     'desaparece de amigos y el nombre queda libre');
+}
+
+async function fase3(me) {
+  const auth = { playerId: me.playerId, key: me.key };
+  const { xpForGame } = require('../lib/progreso.js');
+
+  console.log('Experiencia y misiones:');
+  let prof = (await post('/api/profile', auth)).data.progress;
+  check(prof && prof.xp > 0 && prof.level >= 1 && prof.missions.total === 3, `experiencia y nivel en el perfil (xp ${prof && prof.xp}, nivel ${prof && prof.level})`);
+  const m1 = (await post('/api/missions', auth)).data;
+  const m2 = (await post('/api/missions', auth)).data;
+  check(m1.list.length === 3 && new Set(m1.list.map((m) => m.kind)).size === 3 &&
+    m1.list.map((m) => m.tier).join() === 'easy,medium,hard', '3 misiones distintas: fácil, media y difícil');
+  check(JSON.stringify(m1.list) === JSON.stringify(m2.list), 'las misiones del día no cambian al volver a pedirlas');
+  const g = await playAndFinish(me, { mode: 'comp' });
+  check(g.status === 200 && g.data.progress && g.data.progress.gameXp === xpForGame(g.data.score),
+    `la experiencia sale de los puntos revisados por el servidor (+${g.data.progress && g.data.progress.gameXp})`);
+  const m3 = (await post('/api/missions', auth)).data;
+  // Avance esperado de cada misión con esta partida (misma regla que el servidor)
+  const gd = g.data;
+  const expect = (m) => {
+    if (m.done) return m.progress;
+    const add = { games: 1, eat: gd.eaten, gold: gd.golds, power: gd.powers, comp: 1, scoresum: gd.score, daily: 0 }[m.kind];
+    if (add !== undefined) return Math.min(m.target, m.progress + add);
+    const v = { score1: gd.score, len1: gd.length, time1: null }[m.kind];
+    return v === null ? null : Math.min(m.target, Math.max(m.progress, v));
+  };
+  const okAdv = m1.list.every((m, i) => { const e = expect(m); return e === null ? m3.list[i].progress >= m.progress : m3.list[i].progress === e; });
+  if (!okAdv) console.log(JSON.stringify({ m1: m1.list.map((m) => [m.kind, m.progress]), m3: m3.list.map((m) => [m.kind, m.progress]), gd }));
+  check(okAdv, 'cada misión avanza justo lo que debe con la partida');
+  check(m3.list.every((m) => m.progress <= m.target && (m.done === (m.progress >= m.target))), 'el avance nunca pasa la meta');
+  const prof2 = (await post('/api/profile', auth)).data.progress;
+  check(prof2.xp === prof.xp + g.data.progress.xp, 'la experiencia se suma');
+
+  console.log('Tienda de gorros:');
+  let shop = (await post('/api/shop', auth)).data;
+  check(shop.hats.length >= 20 && shop.hats.filter((h) => h.season).length === 2, `catálogo con ${shop.hats.length} gorros (2 de temporada)`);
+  const have = shop.scraps;
+  check(have >= 100, `recortes en la cuenta (${have})`);
+  let r = await post('/api/shop/buy', { ...auth, id: 'papel' });
+  check(r.status === 200 && r.data.scraps === have - 50 && r.data.hat === 'papel', 'comprar un gorro descuenta recortes y te lo pone');
+  check((await post('/api/shop/buy', { ...auth, id: 'papel' })).status === 400, 'no se puede comprar dos veces');
+  check((await post('/api/shop/buy', { ...auth, id: 'corona' })).status === 400, 'los gorros con nivel alto piden ese nivel');
+  check((await post('/api/shop/buy', { ...auth, id: 'laurel' })).status === 400, 'los gorros de temporada no se venden');
+  check((await post('/api/shop/equip', { ...auth, id: 'copa' })).status === 400, 'no te puedes poner un gorro que no tienes');
+  check((await post('/api/shop/equip', { ...auth, id: null })).data.hat === null, 'quitarse el gorro');
+  await post('/api/shop/equip', { ...auth, id: 'papel' });
+  r = await post('/api/player', { ...auth, name: 'Rival Dos' });
+  const pub = await post('/api/player', { ...auth, name: 'Tester' });
+  check(pub.data.hat === 'papel' && pub.data.level >= 1, 'el perfil muestra nivel y gorro');
+
+  console.log('Estadísticas y temporada:');
+  const st = (await post('/api/stats', auth)).data;
+  check(st.stats.games >= 1 && st.stats.maxLen >= 1 && st.stats.byMode.comp >= 1 && st.stats.hatsBought === 1, `estadísticas (${st.stats.games} partidas, largo máx. ${st.stats.maxLen})`);
+  const se = (await post('/api/season', auth)).data;
+  check(/^\d{4}-\d{2}$/.test(se.key) && se.endsInMs > 0 && se.tiers.length === 6, `temporada ${se.name}`);
+  check(se.points > 0 && se.rank >= 1 && se.top.some((t) => t.name === 'Tester'), `puntos de temporada = experiencia del mes (${se.points}, puesto ${se.rank})`);
 }
 
 (async () => {
@@ -414,6 +474,7 @@ async function fase2(me, rival, ADMIN) {
     check(free.seed !== d1.seed, 'la partida competitiva usa otro mapa');
 
     await fase2(me, reg2, ADMIN);
+    await fase3(me);
 
     const trav = await fetch(BASE + '/..%2Fserver.js');
     check(trav.status === 403 || trav.status === 404, 'no se puede leer server.js desde la web');

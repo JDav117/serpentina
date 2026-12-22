@@ -40,7 +40,10 @@
     let p;
     try { p = await api('/api/player', { ...auth(), name }); }
     catch (err) { toast(err.message); return; }
-    $('pfFlag').textContent = p.region === 'XX' ? '🌍' : `${flag(p.region)} ${countryName(p.region)}`;
+    if (window.Hats) Hats.preview($('pfHat'), p.hat || null, p.me ? App.headColor() : '#ffd400');
+    $('pfFlag').textContent = (p.region === 'XX' ? '🌍' : `${flag(p.region)} ${countryName(p.region)}`) + (p.level ? ` · Nivel ${p.level}` : '');
+    const md = $('pfMedals'); md.textContent = '';
+    for (const m of p.medals || []) { const s = el('span', 'pf-medal', m.medal); s.title = `${m.name}: puesto ${m.rank}`; md.append(s); }
     $('pfName').textContent = p.name;
     const pc = $('pfClan'); pc.textContent = '';
     pc.classList.toggle('hidden', !p.clan);

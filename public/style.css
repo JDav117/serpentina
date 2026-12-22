@@ -104,9 +104,12 @@ b { font-weight: 400; }
 /* ---------- Capa de pantallas ---------- */
 #overlay {
   position: fixed; inset: 0; overflow: auto; padding: 24px 16px 32px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 18px;
   background: rgba(238, 243, 255, .72);
 }
+/* Centrado que no corta la parte de arriba cuando la pantalla es más alta que la ventana */
+#overlay::before, #overlay::after { content: ""; flex: 1 0 0; }
+#overlay > * { flex-shrink: 0; }
 /* En pausa el tablero se tapa del todo con papel cuadriculado */
 #overlay.cover {
   background-color: #f2f6ff;
@@ -531,3 +534,76 @@ body.page .sheet { transform: none; }
 .ad-bad td { background: #ffe8e8; }
 @media (max-width: 640px) { .ad-two { grid-template-columns: 1fr; } .ad-plot { gap: 3px; } }
 #clBody > .btn-red { display: block; margin: 14px auto 0; }
+
+/* ---------- Fase 3: nivel, misiones, tienda, temporada, estadísticas ---------- */
+.lvl { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; padding: 6px 10px; cursor: pointer;
+  background: #fffbe0; border: 2px solid var(--ink); border-radius: 999px; font: inherit; color: inherit; }
+.lvl-n { font-family: var(--display); white-space: nowrap; }
+.lvl-bar { flex: 1; display: inline-block; height: 12px; min-width: 50px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; overflow: hidden; vertical-align: middle; }
+.lvl-bar i { display: block; height: 100%; width: 0; background: var(--green); }
+.lvl-scraps { white-space: nowrap; font-family: var(--display); }
+.mis-strip { width: 100%; display: flex; align-items: center; gap: 8px; margin: 12px 0 2px; padding: 9px 12px; cursor: pointer;
+  background: #fff; border: var(--line); border-radius: 6px; box-shadow: 3px 3px 0 var(--ink); font: 17px var(--display); color: inherit; }
+.mis-strip b { background: var(--yellow); border: 2px solid var(--ink); border-radius: 4px; padding: 0 6px; }
+.mis-strip.mis-all b { background: var(--green); color: #fff; }
+.mis-season { margin-left: auto; font-size: 14px; font-family: var(--hand); text-decoration: underline wavy var(--pink); text-underline-offset: 3px; }
+
+.shop-tabs { margin-bottom: 8px; }
+.shop-wallet { text-align: center; font-family: var(--display); font-size: 19px; }
+.hat-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+.hat { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px; background: var(--paper);
+  border: var(--line); border-radius: 6px; box-shadow: 3px 3px 0 var(--ink); text-align: center; }
+.hat b { font-family: var(--display); font-weight: 400; font-size: 16px; }
+.hat.current { background: #fff6b8; outline: 3px dashed var(--blue); outline-offset: 3px; }
+.hat.locked { background: #fbfaf4; }
+.hat-cv { width: 120px; height: 104px; }
+
+.mis-list { list-style: none; display: grid; gap: 12px; margin: 12px 0; }
+.mis { border: var(--line); border-radius: 6px; padding: 10px 12px; background: var(--paper); box-shadow: 3px 3px 0 var(--ink); }
+.mis-done { background: #d9f7e6; }
+.mis-top { display: flex; align-items: center; gap: 8px; }
+.mis-top b { font-family: var(--display); font-weight: 400; font-size: 17px; }
+.mis-tier { font-size: 12px; border: 1.5px solid var(--ink); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+.mis-easy .mis-tier { background: #d9f7e6; } .mis-medium .mis-tier { background: #fff1a8; } .mis-hard .mis-tier { background: #ffd0e4; }
+.mis-bar { height: 14px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; overflow: hidden; margin: 8px 0 6px; }
+.mis-bar i { display: block; height: 100%; background: var(--yellow); }
+.mis-done .mis-bar i { background: var(--green); }
+.mis-foot { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
+.mis-bonus { text-align: center; font-family: var(--display); margin-bottom: 10px; }
+#btnSeason, #btnStats { display: block; margin: 0 auto 14px; }
+
+.se-me { display: flex; flex-direction: column; align-items: center; margin: 6px 0 10px; }
+.se-me b { font-family: var(--display); font-size: 40px; line-height: 1; }
+.se-track { list-style: none; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 16px; }
+.se-tier { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; text-align: center;
+  background: #fbfaf4; border: 2px dashed var(--ink); border-radius: 6px; font-size: 14px; }
+.se-tier b { font-family: var(--display); font-size: 17px; }
+.se-tier small { font-size: 11px; line-height: 1.1; }
+.se-tier.got { background: #fff6b8; border-style: solid; box-shadow: 3px 3px 0 var(--ink); }
+.se-check { position: absolute; top: -10px; right: -8px; background: var(--green); color: #fff; border: 2px solid var(--ink); border-radius: 50%;
+  width: 24px; height: 24px; display: grid; place-items: center; font-size: 14px; }
+.se-hat { width: 64px; height: 56px; }
+.se-hist { list-style: none; display: grid; gap: 4px; }
+
+.lvl-big { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 12px; }
+.lvl-big b { font-family: var(--display); font-size: 30px; }
+.lvl-big .lvl-bar { width: 80%; flex: none; height: 16px; }
+.acc .sub dt { padding-left: 14px; font-size: 14px; color: #333; }
+.acc .sub dd { font-size: 15px; }
+#stBack { margin-top: 12px; }
+
+.prog-box { margin: 10px 0 4px; padding: 8px 12px; background: #fffbe0; border: 2px solid var(--ink); border-radius: 6px; text-align: center; }
+.prog-main { font-family: var(--display); font-size: 18px; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.prog-main .lvl-bar { flex: none; width: 90px; }
+.prog-up { font-family: var(--display); color: #0b8f4a; margin-top: 4px; }
+.prog-mis { font-size: 15px; margin-top: 2px; }
+
+.pf-hat { display: block; margin: -6px auto 0; width: 140px; height: 120px; }
+.pf-medals { text-align: center; font-size: 24px; min-height: 0; }
+.pf-medal { margin: 0 2px; }
+
+@media (max-width: 520px) {
+  .se-track { grid-template-columns: repeat(3, 1fr); }
+  .hat-grid { grid-template-columns: repeat(2, 1fr); }
+  .mis-season { display: none; }
+}

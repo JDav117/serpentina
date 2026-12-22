@@ -38,6 +38,16 @@ con estilo de manualidad de papel y ranking online revisado por el servidor.
   Los puntos del clan son la suma de la mejor partida semanal de cada miembro.
   No hay chat.
 - **📤 Compartir** tu puntaje al terminar una partida.
+- **⭐ Nivel y experiencia**: cada partida da experiencia según los puntos (revisados por el servidor).
+  Subir de nivel da recortes.
+- **✂️ Recortes**: la moneda del juego. Se ganan jugando, con misiones, al subir de nivel y en la temporada.
+- **📋 Misiones diarias**: 3 al día (fácil, media y difícil). Cumplir las 3 da un premio extra.
+  Cambian a medianoche (hora de Colombia).
+- **🎩 Tienda**: 26 gorros dibujados a mano en el juego (24 se compran; algunos piden nivel)
+  y los colores de serpiente.
+- **🏅 Temporada mensual**: los puntos de temporada son la experiencia del mes. 6 premios
+  (2 gorros exclusivos), ranking del mes y medallas en tu perfil (🥇🥈🥉🏅) por temporadas pasadas.
+- **📊 Estadísticas**: partidas por modo, puntos totales, bocados, poderes, tiempo jugado y más.
 - **Filtro de nombres**: no deja usar groserías (ni escritas con números) en jugadores ni clanes.
 - **👤 Mi cuenta**: tus récords, partidas jugadas, tu código secreto y **Borrar mi cuenta**.
 - **Privacidad y créditos**: en `/privacidad` (enlace al final del inicio).
@@ -96,7 +106,7 @@ la contraseña y el código de 6 dígitos de Google Authenticator.
 4. Entra a `/admin` con la contraseña y el código del celular.
 
 Qué puedes hacer: ver estadísticas (jugadores, partidas por día, por modo y por país),
-buscar jugadores, cambiarles el nombre, poner sus récords en 0, cerrar sus sesiones,
+buscar jugadores, cambiarles el nombre, darles o quitarles recortes, poner sus récords en 0, cerrar sus sesiones,
 borrar cuentas, renombrar o disolver clanes, y ver el registro de todo lo que pasó en el panel.
 
 Seguridad: la contraseña y el secreto viven solo en Render (no en GitHub). La sesión se cierra
@@ -116,6 +126,8 @@ Botón **Cerrar en todos lados** por si entraste desde un equipo ajeno.
 | `clanes` | clanes (nombre, emblema, tipo, récord mínimo, miembros) |
 | `solicitudes` | pedidos para entrar a un clan |
 | `auditoria` | registro del panel de administración (se guarda 6 meses) |
+| `misiones` | las 3 misiones de cada jugador por día |
+| `temporadas` | puntos de cada jugador en cada temporada (mes) |
 
 Los rankings y estadísticas usan `aggregate` (`$match`, `$group`, `$sort`, `$limit`,
 `$project`, `$facet`, `$lookup`) con índices.
@@ -151,8 +163,11 @@ lib/admin.js           panel de administración (contraseña + Google Authentica
 lib/social.js          semana, perfil, amigos y retos
 lib/clanes.js          clanes
 lib/nombres.js         filtro de groserías
+lib/progreso.js        experiencia, recortes, misiones, tienda, temporada y estadísticas
 public/social.js       pantallas de amigos, retos y perfil
 public/clan.js         pantallas de clanes
+public/hats.js         los 26 gorros dibujados en canvas
+public/progreso.js     pantallas de tienda, misiones, temporada y estadísticas
 public/admin.html/.js  panel de administración
 public/privacidad.html privacidad y créditos
 tools/crear-admin.js   crea la contraseña y el secreto del panel (CREAR-ADMIN.bat)

@@ -32,6 +32,7 @@ const { revisarNombre } = require('./lib/nombres.js');
 const { createAdmin } = require('./lib/admin.js');
 const { createSocial } = require('./lib/social.js');
 const { createClans } = require('./lib/clanes.js');
+const { createProgress } = require('./lib/progreso.js');
 
 const PORT = Number(process.env.PORT) || 3000;
 const TRUST_PROXY = process.env.TRUST_PROXY === '1'; // poner en 1 en Render
@@ -135,6 +136,7 @@ async function profileOf(p) {
     week: { best: wk ? wk.best : 0, nextInMs: social.msToNextWeek() },
     clan, badges: { ...(await social.badges(p._id)), clanRequests },
     duels: { wins: p.duelWins || 0, losses: p.duelLosses || 0 },
+    progress: await progress.summary(p),
     daily: { day, tries: e ? e.tries : 0, triesLeft: DAILY_TRIES - (e ? e.tries : 0), best: e ? e.best : 0,
       nextInMs: msToNextDay() },
   };
@@ -209,6 +211,7 @@ function readJson(req) {
 // ---------- Fase 2: amigos, retos, clanes y panel de administración ----------
 const social = createSocial({ store, send, cleanName });
 const clans = createClans({ store, social });
+const progress = createProgress({ store, dayKey });
 
 async function deletePlayer(p) {
   if (p.clan) {
@@ -223,7 +226,8 @@ const admin = createAdmin({ store, send, rateLimit, clientIp, readCookie, hooks:
     store: store.name, memoryMb: Math.round(process.memoryUsage().rss / 1048576) }),
   adminPlayerView: (p) => ({ id: p._id, name: p.name, region: p.region || 'XX', games: p.games || 0,
     comp: p.best ? p.best.comp.score : 0, libre: p.best ? p.best.libre.score : 0, createdAt: p.createdAt || 0,
-    hasRecovery: !!p.recovery, devices: (p.keyHashes || []).length, clanRole: p.clan ? p.clan.role : null }),
+    hasRecovery: !!p.recovery, devices: (p.keyHashes || []).length, clanRole: p.clan ? p.clan.role : null,
+    level: Meta.levelInfo(p.xp || 0).level, scraps: p.scraps || 0 }),
   async playerAction(action, p, body) {
     if (action === 'rename') {
       const name = cleanName(body.name);
@@ -233,6 +237,7 @@ const admin = createAdmin({ store, send, rateLimit, clientIp, readCookie, hooks:
       await store.updatePlayer(p._id, { name, nameLower: name.toLowerCase() });
       await store.col('retos').updateMany({ pid: p._id }, { $set: { name } });
       await store.col('solicitudes').updateMany({ pid: p._id }, { $set: { name } });
+      await store.col('temporadas').updateMany({ pid: p._id }, { $set: { name } });
       await social.renameSnapshots(p._id, name);
       return { detail: name };
     }
@@ -240,7 +245,15 @@ const admin = createAdmin({ store, send, rateLimit, clientIp, readCookie, hooks:
       await store.updatePlayer(p._id, { best: emptyBest() });
       await store.col('retos').updateMany({ pid: p._id }, { $set: { best: 0, len: 0 } });
       await store.col('semanas').removeMany({ pid: p._id });
-      return { detail: 'récords en 0' };
+      await store.col('temporadas').removeMany({ pid: p._id });
+      return { detail: 'récords y temporada en 0' };
+    }
+    if (action === 'scraps') {
+      const n = Number(body.amount);
+      if (!Number.isInteger(n) || n === 0 || Math.abs(n) > 5000) return { error: 'Cantidad entre -5000 y 5000' };
+      if ((p.scraps || 0) + n < 0) return { error: `Solo tiene ${p.scraps || 0} recortes` };
+      await store.col('jugadores').update({ _id: p._id }, { $inc: { scraps: n } });
+      return { detail: `${n > 0 ? '+' : ''}${n} recortes` };
     }
     if (action === 'logout') {
       await store.updatePlayer(p._id, { keyHashes: [] });
@@ -375,7 +388,7 @@ async function handleApi(req, res, url) {
   // A partir de aquí hace falta estar identificado
   const needsAuth = ['/api/profile', '/api/recovery/new', '/api/logout', '/api/start', '/api/finish',
     '/api/account/delete', '/api/player'];
-  const social2 = /^\/api\/(friends|duel|clan)(\/[a-z-]+)?$/.test(url.pathname);
+  const social2 = /^\/api\/(friends|duel|clan|shop|missions|stats|season)(\/[a-z-]+)?$/.test(url.pathname);
   if (!needsAuth.includes(url.pathname) && !social2) return send(res, 404, { error: 'No encontrado' });
   const lim = { '/api/start': 40, '/api/finish': 40 }[url.pathname] || (social2 ? 90 : 60);
   if (!rateLimit(ip, url.pathname, lim, 60000)) return send(res, 429, { error: 'Demasiadas peticiones' });
@@ -395,11 +408,13 @@ async function handleApi(req, res, url) {
   }
 
   // Perfil público, amigos, retos y clanes
-  const extra = { clanBrief: clans.clanBrief, compRank: async (p) => (await store.rankInfo('comp', null, p)).rank };
+  const extra = { clanBrief: clans.clanBrief, compRank: async (p) => (await store.rankInfo('comp', null, p)).rank,
+    publicProgress: progress.publicInfo };
   if (url.pathname === '/api/player' || social2) {
     if (/^\/api\/(friends\/add|duel\/create|clan\/(create|join))$/.test(url.pathname) &&
         !rateLimit(ip, 'social-write', 30, 10 * 60000)) return send(res, 429, { error: 'Vas muy rápido. Espera un momento.' });
-    const out = (await social.handle(url, body, player, extra)) || (await clans.handle(url, body, player));
+    const out = (await social.handle(url, body, player, extra)) || (await clans.handle(url, body, player)) ||
+      (await progress.handle(url, body, player));
     return out ? send(res, out[0], out[1]) : send(res, 404, { error: 'No encontrado' });
   }
 
@@ -528,6 +543,7 @@ async function handleApi(req, res, url) {
       ms: r.minDurationMs, pauses: pauses.length, mode, maxSpeed: Core.CONFIG.BASE_MS / Core.baseTickMs(r.eaten) };
     const newAch = Meta.newAchievements(g, { ...player, games });
     await store.updatePlayer(player._id, {}, { games: 1 });
+    const prog = await progress.onFinish(player, g, now);        // experiencia, recortes, misiones, temporada
     if (newAch.length) await store.addAchievements(player._id, Object.fromEntries(newAch.map((id) => [id, now])));
     await store.addGame({ pid: player._id, name: player.name, region: player.region, mode, day: sess.day,
       score: r.score, length: r.length, eaten: r.eaten, golds: r.golds, powers: r.powers || 0,
@@ -535,7 +551,7 @@ async function handleApi(req, res, url) {
 
     return send(res, 200, {
       mode, score: r.score, length: r.length, eaten: r.eaten, golds: r.golds, powers: r.powers || 0, ticks,
-      best, prevBest, record, ranks, daily, duel, week, newAchievements: newAch,
+      best, prevBest, record, ranks, daily, duel, week, newAchievements: newAch, progress: prog,
     });
   }
 

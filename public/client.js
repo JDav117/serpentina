@@ -17,7 +17,10 @@
     daily: { chip: '📅 Reto', tag: '📅 Reto del día', name: 'del reto de hoy' },
     duel:  { chip: '⚔️ Reto', tag: '⚔️ Reto a un amigo', name: 'del reto' },
   };
-  let duelInfo = null;            // { id, opponent } mientras juegas un reto de amigo
+  let duelInfo = null;
+  let myHat = null;
+  try { myHat = localStorage.getItem('serpentina_hat') || null; } catch {}
+  function setHat(id) { myHat = id || null; try { id ? localStorage.setItem('serpentina_hat', id) : localStorage.removeItem('serpentina_hat'); } catch {} }            // { id, opponent } mientras juegas un reto de amigo
 
   // ---------- Región del jugador (sin GPS: zona horaria / idioma) ----------
   const TZ_CC = {
@@ -98,6 +101,7 @@
     $('brand').classList.toggle('hidden', !['scrRegister', 'scrRecover', 'scrCode', 'scrHome'].includes(id));
     const ov = $('overlay');
     ov.classList.remove('hidden');
+    ov.scrollTop = 0;
     ov.classList.toggle('cover', id === 'scrPause');
     ov.classList.toggle('over', id === 'scrOver');
     $('hud').classList.add('hidden');
@@ -205,10 +209,22 @@
       updateDailyButton();
       updateAchCount();
       updateBadges();
+      updateProgressUI();
       if (!isUnlocked(skin, profile)) { skin = Meta.SKINS[0]; try { localStorage.setItem('serpentina_skin', skin.id); } catch {} }
     } catch (err) {
       if (err.status === 401) { forgetMe(); goHome(); toast('Tu sesión en este equipo se cerró. Entra con tu código.'); }
     }
+  }
+  function updateProgressUI() {
+    const pg = profile && profile.progress;
+    if (!pg) return;
+    if (pg.hat !== myHat) setHat(pg.hat);
+    $('lvlNum').textContent = pg.level;
+    $('lvlFill').style.width = pg.need ? Math.round(pg.into / pg.need * 100) + '%' : '100%';
+    $('homeScraps').textContent = fmtN(pg.scraps);
+    $('misCount').textContent = `${pg.missions.done}/${pg.missions.total}`;
+    $('btnMissions').classList.toggle('mis-all', pg.missions.done === pg.missions.total);
+    $('misSeason').textContent = `🏅 ${fmtN(pg.season.points)} pts`;
   }
   function setBadge(id, n) {
     const b = $(id); if (!b) return;
@@ -712,6 +728,7 @@
     $('overMode').textContent = mode === 'duel' ? '⚔️ Reto a ' + duelInfo.opponent : MODE_INFO[mode].tag;
     $('overAch').classList.add('hidden');
     lastShare = null; $('btnShare').classList.add('hidden');
+    $('overProg').classList.add('hidden'); $('overProg').textContent = '';
     setAgainLabel();
     $('overScore').textContent = fmtN(game.score);
     fillStats({ length: game.len, eaten: game.eaten, golds: game.golds });
@@ -762,6 +779,7 @@
       if (r.week && r.week.record) addRankTag(`📆 Tu mejor de la semana: ${fmtN(r.week.best)}`);
       if (r.ranks && r.ranks.country) addRankTag(`${flag(REGION)} Puesto ${fmtN(r.ranks.country)} de ${fmtN(r.ranks.countryTotal)}${when} en ${countryName(REGION)}`);
       setAgainLabel();
+      showProgress(r.progress);
       showNewAchievements(r.newAchievements || []);
       const newSkins = profile ? Meta.SKINS.filter((k) => !before.has(k.id) && isUnlocked(k, profile)) : [];
       showNewSkins(newSkins);
@@ -778,6 +796,29 @@
     if (mode !== 'daily') { b.textContent = 'Jugar otra vez'; return; }
     const left = profile ? profile.daily.triesLeft : 0;
     b.textContent = left > 0 ? `Otro intento (${left})` : 'Jugar competitivo';
+  }
+
+  // Experiencia, recortes, misiones y temporada ganados en la partida
+  function showProgress(pr) {
+    if (!pr) return;
+    const box = $('overProg'); box.textContent = '';
+    const line = (cls, text) => { const p = document.createElement('p'); p.className = cls; p.textContent = text; box.append(p); return p; };
+    const top = line('prog-main', `+${fmtN(pr.xp)} XP · +${fmtN(pr.scraps)} ✂️`);
+    const bar = document.createElement('span'); bar.className = 'lvl-bar'; const fill = document.createElement('i');
+    fill.style.width = pr.level.need ? Math.round(pr.level.into / pr.level.need * 100) + '%' : '100%';
+    bar.append(fill); top.append(' · Nivel ' + pr.level.level, bar);
+    if (pr.levelUp) line('prog-up', `⭐ ¡Subiste a nivel ${pr.levelUp.level}! +${fmtN(pr.levelUp.scraps)} ✂️`);
+    for (const m of pr.missions) line('prog-mis', `✅ Misión: ${m.text} (+${m.scraps} ✂️)`);
+    if (pr.bonus) line('prog-mis', `🎉 ¡Cumpliste las 3 misiones! +${pr.bonus} ✂️`);
+    for (const t of pr.seasonRewards) line('prog-mis', `🏅 Temporada ${fmtN(t.points)} pts: +${t.scraps} ✂️${t.hat ? ' y el gorro ' + t.hat : ''}`);
+    box.classList.remove('hidden');
+    if (profile && profile.progress) {
+      Object.assign(profile.progress, { xp: profile.progress.xp + pr.xp, level: pr.level.level, into: pr.level.into,
+        need: pr.level.need, scraps: pr.totalScraps });
+      profile.progress.missions.done += pr.missions.length;
+      profile.progress.season.points = pr.season.points;
+    }
+    if (pr.levelUp || pr.missions.length) beep(1046, 0.18, 0.05, 'triangle');
   }
 
   // Compartir puntaje (en el celular abre WhatsApp, etc.; en PC lo copia)
@@ -1172,6 +1213,7 @@
       const px = ox + (dx * 0.4 + ex * wob) * er, py = oy + (dy * 0.4 + ey * wob) * er;
       ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
     }
+    if (myHat && window.Hats) Hats.draw(ctx, myHat, hx, hy - HR * 0.55, HR, reduceMotion ? 0 : now);
   }
 
   // ---------- Minimapa ----------
@@ -1224,6 +1266,7 @@
     $, api, show, toast, flag, countryName, regionLabel, fmtN, untilText, extraScreens, goHome, loadProfile,
     startGame: (m, opts) => startGame(m, opts),
     achievementsList: () => Meta.ACHIEVEMENTS,
+    openSkins: () => openSkins(), setHat, updateProgressUI, headColor: () => skin.head,
   });
   // Datos que cambian: se leen siempre en vivo (Object.assign copiaría solo el valor de ahora)
   Object.defineProperties(App, {

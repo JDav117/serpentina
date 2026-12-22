@@ -89,6 +89,11 @@
           <span class="tag tag-yellow">Competitivo <b id="homeBestComp">0</b></span>
           <span class="tag tag-green">Libre <b id="homeBestLibre">0</b></span>
         </div>
+        <button type="button" class="lvl" id="homeLevel" aria-label="Nivel y estadísticas">
+          <span class="lvl-n">Nivel <b id="lvlNum">1</b></span>
+          <span class="lvl-bar"><i id="lvlFill"></i></span>
+          <span class="lvl-scraps">✂️ <b id="homeScraps">0</b></span>
+        </button>
       </div>
 
       <div class="modes">
@@ -106,12 +111,17 @@
         </button>
       </div>
 
+      <button type="button" class="mis-strip" id="btnMissions">
+        <span>📋 Misiones de hoy</span><b id="misCount">0/3</b>
+        <span class="mis-season" id="misSeason">🏅 Temporada</span>
+      </button>
+
       <div class="home-grid">
         <button id="btnRanking" class="btn btn-white btn-mid">🏆 Ranking</button>
         <button id="btnFriends" class="btn btn-white btn-mid">👥 Amigos <i class="badge hidden" id="badgeFriends">0</i></button>
         <button id="btnClan" class="btn btn-white btn-mid">🛡️ <span id="clanBtnText">Clan</span> <i class="badge hidden" id="badgeClan">0</i></button>
         <button id="btnAch" class="btn btn-white btn-mid">🏅 Logros <span id="achCount">0/14</span></button>
-        <button id="btnSkins" class="btn btn-white btn-mid">🎨 Colores</button>
+        <button id="btnShop" class="btn btn-white btn-mid">🎩 Tienda</button>
         <button id="btnAccount" class="btn btn-white btn-mid">👤 Mi cuenta</button>
       </div>
 
@@ -175,6 +185,7 @@
         <button id="btnNewCode" class="btn btn-white">Crear código</button>
         <button id="btnLogout" class="btn btn-white">Cerrar sesión aquí</button>
       </div>
+      <button type="button" class="btn btn-yellow" id="btnStats">📊 Mis estadísticas</button>
       <details class="danger">
         <summary>Borrar mi cuenta</summary>
         <p class="small">Se borran tu nombre, récords, logros, amigos y retos. No se puede deshacer.</p>
@@ -189,9 +200,11 @@
 
     <!-- Perfil de un jugador -->
     <section id="scrProfile" class="sheet hidden">
+      <canvas class="pf-hat" id="pfHat" width="140" height="120" aria-hidden="true"></canvas>
       <p class="pf-flag" id="pfFlag"></p>
       <h2 class="sheet-title pf-name" id="pfName"></h2>
       <p class="pf-clan hidden" id="pfClan"></p>
+      <p class="pf-medals" id="pfMedals"></p>
       <dl class="acc" id="pfStats"></dl>
       <p class="acc-h">Logros</p>
       <p class="pf-ach" id="pfAch"></p>
@@ -269,6 +282,52 @@
       <button type="button" class="link" id="ceBack">Cancelar</button>
     </section>
 
+    <!-- Tienda de gorros -->
+    <section id="scrShop" class="sheet sheet-wide hidden">
+      <h2 class="sheet-title">Tienda</h2>
+      <div class="rk-modes shop-tabs">
+        <button class="rk-tab shop-tab active">🎩 Gorros</button>
+        <button class="rk-tab shop-tab" data-go="skins">🎨 Colores</button>
+      </div>
+      <p class="shop-wallet">Tienes <b id="shopScraps">0</b> ✂️ recortes · Nivel <b id="shopLevel">1</b></p>
+      <p class="small">Ganas recortes jugando, cumpliendo misiones, subiendo de nivel y en la temporada.</p>
+      <ul class="hat-grid" id="hatGrid"></ul>
+      <p class="note-line" id="shopMsg"></p>
+      <button class="btn btn-yellow btn-big btn-back">Volver al inicio</button>
+    </section>
+
+    <!-- Misiones -->
+    <section id="scrMissions" class="sheet hidden">
+      <h2 class="sheet-title">Misiones de hoy</h2>
+      <p class="small" id="misNote"></p>
+      <ul class="mis-list" id="misList"></ul>
+      <p class="mis-bonus" id="misBonus"></p>
+      <button class="btn btn-white" id="btnSeason">🏅 Ver la temporada</button>
+      <button class="btn btn-yellow btn-big btn-back">Volver al inicio</button>
+    </section>
+
+    <!-- Temporada -->
+    <section id="scrSeason" class="sheet sheet-wide hidden">
+      <h2 class="sheet-title" id="seName">Temporada</h2>
+      <p class="small" id="seNote"></p>
+      <div class="se-me" id="seMe"></div>
+      <ol class="se-track" id="seTrack"></ol>
+      <p class="acc-h">Ranking de la temporada</p>
+      <ol class="board rk-list" id="seTop"></ol>
+      <p class="rk-me" id="seRank"></p>
+      <div id="seHistory"></div>
+      <button class="btn btn-yellow btn-big" id="seBack">Volver</button>
+    </section>
+
+    <!-- Estadísticas -->
+    <section id="scrStats" class="sheet hidden">
+      <h2 class="sheet-title">Mis estadísticas</h2>
+      <div class="lvl-big" id="stLevel"></div>
+      <dl class="acc" id="stList"></dl>
+      <p class="small" id="stNote"></p>
+      <button class="btn btn-yellow btn-big" id="stBack">Volver</button>
+    </section>
+
     <!-- Ranking de clanes -->
     <section id="scrClanRank" class="sheet sheet-wide hidden">
       <h2 class="sheet-title">Ranking de clanes</h2>
@@ -288,7 +347,11 @@
 
     <!-- Colores -->
     <section id="scrSkins" class="sheet sheet-wide hidden">
-      <h2 class="sheet-title">Colores</h2>
+      <h2 class="sheet-title">Tienda</h2>
+      <div class="rk-modes shop-tabs">
+        <button class="rk-tab shop-tab" data-go="hats">🎩 Gorros</button>
+        <button class="rk-tab shop-tab active" id="btnSkins">🎨 Colores</button>
+      </div>
       <p class="small">Sube tu récord o gana logros para desbloquear más.</p>
       <ul class="skin-grid" id="skinGrid"></ul>
       <button class="btn btn-yellow btn-big btn-back">Volver al inicio</button>
@@ -326,6 +389,7 @@
         <li class="st st-green"><span>vel. máx</span><b id="stSpeed">1.0x</b></li>
       </ul>
 
+      <div class="prog-box hidden" id="overProg"></div>
       <div class="ach-new hidden" id="overAch"></div>
       <div class="ranks" id="overRanks"></div>
       <p id="overMsg" class="note-line"></p>
@@ -343,8 +407,10 @@
 
   <script src="/snake-core.js"></script>
   <script src="/meta.js"></script>
+  <script src="/hats.js"></script>
   <script src="/client.js"></script>
   <script src="/social.js"></script>
   <script src="/clan.js"></script>
+  <script src="/progreso.js"></script>
 </body>
 </html>

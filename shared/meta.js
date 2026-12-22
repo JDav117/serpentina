@@ -39,6 +39,45 @@
     { id: 'noche',   name: 'Noche',    colors: ['#24243e', '#8a4bff', '#24243e', '#ffffff'], head: '#8a4bff', unlock: { best: 5000 } },
   ];
 
+  // Gorros: se compran con recortes ✂️ (shop), algunos piden nivel, y dos solo salen en la temporada.
+  const HATS = [
+    { id: 'papel',     name: 'Gorro de papel',    price: 50 },
+    { id: 'fiesta',    name: 'Gorro de fiesta',   price: 60 },
+    { id: 'gorra',     name: 'Gorra',             price: 80 },
+    { id: 'boina',     name: 'Boina',             price: 80 },
+    { id: 'lana',      name: 'Gorro de lana',     price: 100 },
+    { id: 'flor',      name: 'Flor',              price: 100 },
+    { id: 'mono',      name: 'Moño',              price: 100 },
+    { id: 'chef',      name: 'Gorro de chef',     price: 150 },
+    { id: 'vaquero',   name: 'Sombrero vaquero',  price: 150 },
+    { id: 'copa',      name: 'Sombrero de copa',  price: 200 },
+    { id: 'paja',      name: 'Sombrero de paja',  price: 200 },
+    { id: 'vueltiao',  name: 'Sombrero vueltiao', price: 250 },
+    { id: 'minero',    name: 'Casco de minero',   price: 250 },
+    { id: 'audifonos', name: 'Audífonos',         price: 250 },
+    { id: 'helice',    name: 'Gorro con hélice',  price: 300 },
+    { id: 'antenas',   name: 'Antenas',           price: 300 },
+    { id: 'gato',      name: 'Orejas de gato',    price: 300 },
+    { id: 'navidad',   name: 'Gorro navideño',    price: 300 },
+    { id: 'vikingo',   name: 'Casco vikingo',     price: 400, level: 10 },
+    { id: 'pirata',    name: 'Sombrero pirata',   price: 400, level: 10 },
+    { id: 'mago',      name: 'Sombrero de mago',  price: 500, level: 15 },
+    { id: 'cuernos',   name: 'Cuernitos',         price: 500, level: 15 },
+    { id: 'aureola',   name: 'Aureola',           price: 600, level: 20 },
+    { id: 'corona',    name: 'Corona de cartón',  price: 800, level: 25 },
+    { id: 'laurel',    name: 'Corona de laurel',    season: true },
+    { id: 'estrellas', name: 'Corona de estrellas', season: true },
+  ];
+
+  // Nivel: para pasar del nivel n al n+1 hacen falta 100 + 50·(n-1) de experiencia
+  const MAX_LEVEL = 100;
+  const xpForNext = (level) => 100 + 50 * (level - 1);
+  function levelInfo(xp) {
+    let level = 1, rest = Math.max(0, Math.floor(xp || 0));
+    while (level < MAX_LEVEL && rest >= xpForNext(level)) { rest -= xpForNext(level); level++; }
+    return { level, into: rest, need: level < MAX_LEVEL ? xpForNext(level) : 0 };
+  }
+
   function skinUnlocked(skin, best, achievements) {
     if (skin.unlock.ach) return !!(achievements && achievements[skin.unlock.ach]);
     return (best || 0) >= (skin.unlock.best || 0);
@@ -49,5 +88,5 @@
     return ACHIEVEMENTS.filter((a) => !have[a.id] && a.check(g, p)).map((a) => a.id);
   }
 
-  return { ACHIEVEMENTS, SKINS, skinUnlocked, newAchievements };
+  return { ACHIEVEMENTS, SKINS, HATS, skinUnlocked, newAchievements, levelInfo, xpForNext, MAX_LEVEL };
 });
